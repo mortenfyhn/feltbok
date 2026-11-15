@@ -36,6 +36,7 @@
 - Kartet på Android henger bedre med når du drar og zoomer.
 - Fiksa to krasj: når appen ble stoppa midt i henting av lokaliteter, og ved eksport på wifi med innloggingsside.
 - Det du holder på å skrive inn blir ikke borte om telefonen stopper appen, for eksempel mens du tar bilde.
+- På iPhone oppdateres kartet mens du zoomer, ikke først når du slipper.
 
 ## v1.5 (13. november 2026)
 

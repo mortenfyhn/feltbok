@@ -67,7 +67,6 @@ import kotlinx.cinterop.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.compose.camera.CameraMoveReason
@@ -89,7 +88,6 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.dataWithContentsOfFile
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.exp
@@ -252,42 +250,20 @@ actual fun LocalityScreen(vm: MainViewModel) {
             }
         }
     }
-    // Rebuild the GeoJSON when the view leaves the padded area it was built for, the
-    // zoom moves enough to change decluttering, or the pick/fix/locality set changes.
+    // Rebuild the GeoJSON when the view leaves the padded area it was built for, the zoom
+    // changes (paced, see collectPacedRebuilds), or the pick/fix/locality set changes.
     LaunchedEffect(state) {
-        var built: DoubleArray? = null
-        var builtZoom = 0.0
-        var builtKey: Any? = null
-        val pendingZoom = arrayOfNulls<Job>(1)
-        suspend fun rebuild(p: Proj, key: Triple<Locality?, GpsFix?, Int>) {
-            val v = p.bounds()
-            val padLat = (v[2] - v[0]) * 0.75
-            val padLon = (v[3] - v[1]) * 0.75
-            val bb = doubleArrayOf(v[0] - padLat, v[1] - padLon, v[2] + padLat, v[3] + padLon)
-            val locs = overlay.localities
-            layerData = withContext(Dispatchers.Default) {
-                buildLayerData(locs, key.first, key.second, bb, p.zoom, p.ppm)
-            }
-            built = bb; builtZoom = p.zoom; builtKey = key
-        }
         snapshotFlow { proj() to Triple(tapped ?: created ?: vm.pickerFocus, vm.fix, vm.localities.size) }
-            .conflate()
-            .collect { (p, key) ->
-                if (p == null) return@collect
+            .collectPacedRebuilds(bounds = { it.bounds() }, zoom = { it.zoom }) { p, key ->
                 val v = p.bounds()
-                val b = built
-                val inside = b != null && v[0] >= b[0] && v[1] >= b[1] && v[2] <= b[2] && v[3] <= b[3]
-                if (inside && key == builtKey) {
-                    if (abs(p.zoom - builtZoom) < 0.15) return@collect
-                    // Only the zoom changed. The drawn shapes scale with the map, so let decluttering
-                    // and the size-based colours catch up once the gesture pauses: rebuilding (and
-                    // MapLibre re-tiling) at every step of a pinch made zooming lag on older iPhones.
-                    pendingZoom[0]?.cancel()
-                    pendingZoom[0] = scope.launch { delay(250); rebuild(p, key) }
-                    return@collect
+                val padLat = (v[2] - v[0]) * 0.75
+                val padLon = (v[3] - v[1]) * 0.75
+                val bb = doubleArrayOf(v[0] - padLat, v[1] - padLon, v[2] + padLat, v[3] + padLon)
+                val locs = overlay.localities
+                layerData = withContext(Dispatchers.Default) {
+                    buildLayerData(locs, key.first, key.second, bb, p.zoom, p.ppm)
                 }
-                pendingZoom[0]?.cancel()
-                rebuild(p, key)
+                bb
             }
     }
     DisposableEffect(Unit) {

@@ -1,5 +1,8 @@
 package io.github.mortenfyhn.feltbok
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -133,3 +136,38 @@ internal class TapCandidate(val loc: Locality, val spanPx: Float, val centreDist
  *  of equal size (e.g. two overlapping point dots). */
 internal fun resolveTap(candidates: List<TapCandidate>): Locality? =
     candidates.minWithOrNull(compareBy({ it.spanPx }, { it.centreDistPx }))?.loc
+
+/** Least time between the iOS map's zoom-only layer rebuilds during a pinch: often enough to look
+ *  live, rare enough to keep an iPhone 7 smooth. */
+internal const val ZOOM_REBUILD_GAP_MS = 120L
+
+/**
+ * Paces the iOS map's layer rebuilds as the camera moves. Each value is a view (null before the map
+ * is laid out) and the key of everything else the layers show (pick, GPS fix, locality set).
+ * [rebuild] builds the layers for a view and returns the area [latS, lonW, latN, lonE] they cover;
+ * a view still inside it with the same key and zoom needs no rebuild. A zoom changes decluttering and
+ * the size-based colours, which follow a pinch as it happens (as on Android), but paced: rebuilding
+ * (and MapLibre re-tiling) at every step made zooming lag on older iPhones. conflate() hands over the
+ * latest view after the pause, so the zoom the pinch ends on always gets its rebuild.
+ */
+internal suspend fun <V : Any, K> Flow<Pair<V?, K>>.collectPacedRebuilds(
+    bounds: (V) -> DoubleArray,
+    zoom: (V) -> Double,
+    rebuild: suspend (V, K) -> DoubleArray,
+) {
+    var built: DoubleArray? = null
+    var builtZoom = 0.0
+    var builtKey: K? = null
+    conflate().collect { (v, key) ->
+        if (v == null) return@collect
+        val b = bounds(v)
+        val area = built
+        val inside = area != null && b[0] >= area[0] && b[1] >= area[1] && b[2] <= area[2] && b[3] <= area[3]
+        val zoomOnly = inside && key == builtKey
+        if (zoomOnly && zoom(v) == builtZoom) return@collect
+        built = rebuild(v, key)
+        builtZoom = zoom(v)
+        builtKey = key
+        if (zoomOnly) delay(ZOOM_REBUILD_GAP_MS)
+    }
+}
