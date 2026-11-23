@@ -1066,7 +1066,11 @@ fun CoObserverScreen(vm: MainViewModel) {
     // names emptying out at 1-2 letters while the search hasn't begun. Without a search, from 1.
     val minQuery = if (Country.userSearchUrl != null) 3 else 1
     val filtering = query.length >= minQuery
-    val matches = vm.coObserverOptions().filter { !filtering || fold(vm.coObsName(it)).contains(fold(query)) }
+    // A typed-in name from before co-observers had to be users, being linked: its search hits link it.
+    var linking by remember { mutableStateOf<String?>(null) }
+    // While linking, only that name shows above the hits, so a user already in your list shows once.
+    val matches = linking?.let { listOf(it) }
+        ?: vm.coObserverOptions().filter { !filtering || fold(vm.coObsName(it)).contains(fold(query)) }
     // Names marked for deletion; non-empty means delete mode. A separate mode from the switches, so
     // deleting a name can't be mistaken for taking it off this observation (#191). Entered like
     // marking notes: long-press a name, optionally dragging to sweep a range.
@@ -1087,12 +1091,11 @@ fun CoObserverScreen(vm: MainViewModel) {
         searching = filtering && Country.userSearchUrl != null
         if (searching) { delay(400); aoHits = vm.searchUsers(query); searching = false }
     }
-    val hits = aoHits.filter { it.alias !in vm.coObserverOptions() }
-    val canAdd = canAddFreeText(query, searching, vm.coObserverOptions().map(vm::coObsName), aoHits)
+    // When linking, the user may be in your list already, under their alias.
+    val hits = if (linking != null) aoHits else aoHits.filter { it.alias !in vm.coObserverOptions() }
 
     // Everything's live on the draft, so there's nothing to cancel: Ferdig, Back and system Back all
-    // just return. Typed text is never added on the way out - that skipped the search (an unlinked
-    // name); free text goes in only via the "Legg til" row.
+    // just return. Only users from the search can be added: the export links co-observers by user.
     fun done() = vm.closeCoObs()
     Column(Modifier.fillMaxSize().bottomInsetPadding()) {
         if (marking) ScreenHeader(
@@ -1114,7 +1117,7 @@ fun CoObserverScreen(vm: MainViewModel) {
             Modifier.fillMaxWidth().background(cs.surface).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicTextField(q, { q = it },
+            BasicTextField(q, { q = it; if (it.isBlank()) linking = null },
                 Modifier.weight(1f).focusRequester(focus)
                     .border(1.dp, cs.outline, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                 singleLine = true,
@@ -1130,7 +1133,7 @@ fun CoObserverScreen(vm: MainViewModel) {
                             inner()
                         }
                         if (q.isNotEmpty()) Text("✕", color = cs.onSurfaceVariant,
-                            modifier = Modifier.clickable { q = ""; focus.requestFocus() }.padding(start = 8.dp))
+                            modifier = Modifier.clickable { q = ""; linking = null; focus.requestFocus() }.padding(start = 8.dp))
                     }
                 })
         }
@@ -1139,27 +1142,37 @@ fun CoObserverScreen(vm: MainViewModel) {
             state = listState, userScrollEnabled = !ds.active,
         ) {
             // Brukeraliases can look odd and people may not know they're public, so show one only
-            // where a namesake from the same place is on screen too.
-            val aliased = needsAlias(matches.mapNotNull { vm.coObsUsers[it] } + hits)
+            // where a namesake from the same place is on screen too, or it's what you typed.
+            val aliased = needsAlias(matches.mapNotNull { vm.coObsUsers[it] } + hits, query)
             items(matches, key = { it }) { name ->
-                CoObsRow(name, vm.coObsUsers[name], on = name in vm.dCoObs, marked = if (marking) name in marked else null,
-                    showAlias = name in aliased) {
+                val unlinked = vm.isUnlinked(name)
+                // An unlinked name can only be switched off, so its switch shows only while it's on.
+                CoObsRow(name, vm.coObsUsers[name], on = (name in vm.dCoObs).takeIf { it || !unlinked },
+                    marked = if (marking) name in marked else null, showAlias = name in aliased, unlinked = unlinked) {
                     // A no-drag long-press leaves a trailing tap; swallow it, as in the notes list.
                     if (ds.suppressTap) ds.suppressTap = false
-                    else if (marking) { if (!marked.remove(name)) marked.add(name) } else vm.toggleCoObs(name)
+                    else if (marking) { if (!marked.remove(name)) marked.add(name) }
+                    // Tapping an unlinked name searches for its user, to link it.
+                    else if (unlinked) { linking = name; q = name } else vm.toggleCoObs(name)
+                }
+            }
+            linking?.let { name ->
+                if (!marking) item(key = "linking") {
+                    Text(Strings.CoObs.linkPrompt(name), color = cs.onSurfaceVariant, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
                 }
             }
             // AO users aren't in your list yet, so no switch: tapping one adds them, and the switch shows
             // up on their row above. Hidden while marking, with the search rows: nothing there can be deleted.
             if (!marking) items(hits, key = { "ao:${it.alias}" }) { u ->
-                CoObsRow(u.name, u, on = null, marked = null, showAlias = u.alias in aliased) { vm.addAoUser(u); q = "" }
+                CoObsRow(u.name, u, on = null, marked = null, showAlias = u.alias in aliased) {
+                    linking?.let { vm.linkCoObs(it, u) } ?: vm.addAoUser(u)
+                    linking = null; q = ""
+                }
             }
             if (searching && !marking) item(key = "searching") {
                 Text(Strings.CoObs.searching, color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
-            }
-            if (canAdd && !marking) item(key = "add") {
-                OptionItem(Strings.CoObs.add(query), selected = false, fullScreen = true) { vm.addCoObs(query); q = "" }
             }
         }
         // Switching everyone off ("I'm alone now") is a rare housekeeping action, not the screen's
@@ -1193,9 +1206,11 @@ private fun coObsDetail(user: AoUser, showAlias: Boolean): AnnotatedString = bui
  *  them. While marking names for deletion ([marked] non-null) the row looks like a marked note: a
  *  leading [SelectCircle], the marked tint, and no switch. */
 @Composable
-private fun CoObsRow(name: String, user: AoUser?, on: Boolean?, marked: Boolean?, showAlias: Boolean, onClick: () -> Unit) {
+private fun CoObsRow(
+    name: String, user: AoUser?, on: Boolean?, marked: Boolean?, showAlias: Boolean, unlinked: Boolean = false, onClick: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    val detail = user?.let { coObsDetail(it, showAlias) }?.takeIf { it.isNotEmpty() }
+    val detail = if (unlinked) AnnotatedString(Strings.CoObs.unlinked) else user?.let { coObsDetail(it, showAlias) }?.takeIf { it.isNotEmpty() }
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick)
             .semantics { if (marked != null) selected = marked else if (on != null) toggleableState = ToggleableState(on) }
@@ -1215,7 +1230,7 @@ private fun CoObsRow(name: String, user: AoUser?, on: Boolean?, marked: Boolean?
             Text(user?.name ?: name, color = cs.onSurface, fontWeight = FontWeight.Medium,
                 lineHeight = if (detail != null) 20.sp else TextUnit.Unspecified,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = cs.onSurfaceVariant, fontSize = 13.sp,
+            if (detail != null) Text(detail, color = if (unlinked) cs.error else cs.onSurfaceVariant, fontSize = 13.sp,
                 lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(12.dp))
@@ -1484,10 +1499,9 @@ fun DetailScreen(vm: MainViewModel) {
     val batch = vm.batchEditing
     // Same precondition for saving and for copying (copy commits the draft first). Batch edit acts on
     // existing notes, so it needs no species or locality.
-    // Nor while a value would make the export refuse the note. Comments aren't batch-edited.
+    // Nor while a value would make the export refuse the note.
     val oddPair = vm.draftOddPair()
-    val longComment = !batch && vm.draftCommentTooLong()
-    val canSave = (batch || (vm.dSpecies.isNotBlank() && (vm.dLoc != null || vm.nearest() != null))) && !oddPair && !longComment
+    val canSave = (batch || (vm.dSpecies.isNotBlank() && (vm.dLoc != null || vm.nearest() != null))) && !oddPair
     // Leaving with unsaved work discards it but offers an undo (#122); an untouched edit just goes
     // back with nothing to undo. A batch edit touches nothing until Lagre, so leaving just returns.
     val leave = {
@@ -1621,7 +1635,7 @@ fun DetailScreen(vm: MainViewModel) {
             DropdownRow(Strings.Detail.activity, vm.dAct, vm.activityOptions(), fullScreen = true, batchHint = if (batch) vm.batchPreview { it.activity } else "") { vm.dAct = it }
             // Comments aren't batch-editable (rarely the same across notes), so hide them then.
             if (!batch) {
-                CommentField(Strings.Detail.commentPublic, vm.dPub, error = if (longComment) Strings.Upload.publicTooLongWithCoObservers else null) { vm.dPub = it }
+                CommentField(Strings.Detail.commentPublic, vm.dPub) { vm.dPub = it }
                 CommentField(Strings.Detail.commentPrivate, vm.dPriv) { vm.dPriv = it }
             }
             // One row to save space; tap to open the from/to editor (point or range).
@@ -1865,10 +1879,10 @@ private fun OptionItem(text: String, selected: Boolean, fullScreen: Boolean, non
  *  rows' height each, which pushed the fields below it off screen. Tap to write it on a full-screen
  *  page; the row then previews the start of the comment, ellipsized. */
 @Composable
-private fun CommentField(label: String, value: String, error: String? = null, onChange: (String) -> Unit) {
+private fun CommentField(label: String, value: String, onChange: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
-    FieldRow(label, onClick = { open = true }, error = error) {
+    FieldRow(label, onClick = { open = true }) {
         if (value.isNotBlank())
             Text(value, fontWeight = FontWeight.Medium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -1937,11 +1951,12 @@ private fun TimeDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     fun pickDate(ms: Long, onSet: (Long) -> Unit) = platform.pickDate(ms, onSet, maxMs = nowMs())
     fun pickTime(ms: Long, onSet: (Long) -> Unit) = platform.pickTime(ms, onSet)
 
-    // Keep the range non-inverted: moving the start forward drags the end with it; the end
-    // can't be set before the start. An end that lands in the start's minute is dropped, so it
-    // mirrors the start again; that's how you go back to a single point in time.
-    fun setStart(ms: Long) { vm.dTime = ms; vm.dEndTime = vm.dEndTime?.let { clampEnd(ms, it) } }
-    fun setEnd(ms: Long) { vm.dEndTime = clampEnd(start, ms) }
+    // An end before the start is kept, marked wrong, and OK waits until you fix it: changing what
+    // you picked behind your back is worse. An end that lands in the start's minute is dropped, so
+    // it mirrors the start again; that's how you go back to a single point in time.
+    fun setStart(ms: Long) { vm.dTime = ms; vm.dEndTime = vm.dEndTime?.let { rangeEnd(ms, it) } }
+    fun setEnd(ms: Long) { vm.dEndTime = rangeEnd(start, ms) }
+    val inverted = endBeforeStart(start, vm.dEndTime, vm.dTimeUnknown)
     AlertDialog(
         onDismissRequest = ::cancel,
         title = {
@@ -1962,6 +1977,7 @@ private fun TimeDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 TimeRow(end, vm.dTimeUnknown,
                     onDate = { pickDate(end, ::setEnd) }, onTime = { pickTime(end, ::setEnd) },
                     onNow = { setEnd(now()) })
+                if (inverted) FieldError(Strings.Time.endBeforeStart)
                 // The checkbox drops its own 48dp touch padding so it lines up with the Start/Slutt
                 // headers; the whole row is the touch target instead.
                 Row(
@@ -1977,7 +1993,7 @@ private fun TimeDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(Strings.Time.done) } },
+        confirmButton = { TextButton(onClick = onDismiss, enabled = !inverted) { Text(Strings.Time.done) } },
         dismissButton = { TextButton(onClick = ::cancel) { Text(Strings.cancel) } },
     )
 }
@@ -2013,7 +2029,6 @@ private fun FieldRow(
     onClick: (() -> Unit)? = null,
     surface: Boolean = true,
     divider: Boolean = true,
-    error: String? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -2039,7 +2054,6 @@ private fun FieldRow(
             if (onClick != null) Text("  ›", color = cs.outline, fontSize = 18.sp)
         }
     }
-    if (error != null) FieldError(error, Modifier.fillMaxWidth().background(cs.surface).padding(horizontal = 16.dp).padding(bottom = 8.dp))
     if (divider) HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
 }
 
@@ -2178,16 +2192,17 @@ fun ExportScreen(vm: MainViewModel) {
             } }
             problemNotes(vm, groups, problems, ds) { vm.fixForUpload(it) }
             item(key = "bottom") { Column(Modifier.fillMaxWidth()) {
-                // Whenever some are sent, also on a later visit: you may review and delete days after.
+                // Always there: what's waiting on the site may come from an earlier export, or another app.
+                // Green text: Material's default grey reads as disabled.
+                OutlinedButton(
+                    onClick = { platform.openUrl(Strings.Upload.reviewUrl) },
+                    side.align(Alignment.CenterHorizontally).padding(top = 16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.primary),
+                ) {
+                    Text(Strings.Upload.openReview)
+                }
+                // Whenever some are sent, also on a later visit: you may delete them days after.
                 if (sent > 0 && !running) {
-                    // Green text: Material's default grey reads as disabled.
-                    OutlinedButton(
-                        onClick = { platform.openUrl(Strings.Upload.reviewUrl) },
-                        side.align(Alignment.CenterHorizontally).padding(top = 16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.primary),
-                    ) {
-                        Text(Strings.Upload.openReview)
-                    }
                     // A button, so it doesn't read as one more red error line. A single note deletes
                     // straight through (the undo snackbar catches a mistap); more than one asks first,
                     // same rule as the list's Slett (#157).

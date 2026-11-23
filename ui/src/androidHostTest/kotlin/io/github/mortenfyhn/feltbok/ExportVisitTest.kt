@@ -142,6 +142,19 @@ class ExportVisitTest {
         assertTrue(vm.exportProblems().isEmpty())
     }
 
+    // Regression: the unlinked check ran only in the upload, so leaving the editor dropped it.
+    @Test
+    fun leavingTheEditorKeepsANoteWithAnUnlinkedNameToFix() {
+        vm.notes[0] = vm.notes[0].copy(coObservers = listOf("Gro Tång"))
+        vm.openExport()
+        export()
+        vm.setSelection(listOf(1L))
+        vm.fixMarkedForUpload()
+        vm.cancelBatchEdit()
+        assertTrue(vm.showExport)
+        assertEquals(setOf(1L), vm.exportProblems().keys)
+    }
+
     @Test
     fun deletingMarkedNotesTakesThemOffTheListToFix() {
         vm.notes[0] = vm.notes[0].copy(sex = "I par")

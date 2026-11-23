@@ -90,7 +90,7 @@ fun uploadProblem(n: Note, now: Long, zone: TimeZone = TimeZone.currentSystemDef
         n.activity.isNotEmpty() && n.activity !in BirdLists.activities -> UploadProblem.UNKNOWN_ACTIVITY
         oddPair(n.sex, n.count) -> UploadProblem.ODD_PAIR
         day(end) > day(now) -> UploadProblem.FUTURE // the server compares dates, not times
-        end < n.time -> UploadProblem.END_BEFORE_START
+        endBeforeStart(n.time, n.endTime, n.timeUnknown, zone) -> UploadProblem.END_BEFORE_START
         else -> null
     }
 }

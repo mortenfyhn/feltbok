@@ -45,18 +45,18 @@ fun norwegianSortKey(s: String): String = s.lowercase().map {
     }
 }.joinToString("")
 
-/** The aliases among [users] that the picker must show to tell namesakes apart: those sharing both
- *  name and place with another listed user (case-insensitive). Where the place differs, it does the
- *  job, and a brukeralias isn't shown needlessly - it can look odd, and isn't obviously public. */
-fun needsAlias(users: List<AoUser>): Set<String> =
+/** The aliases among [users] that the picker must show: to tell namesakes apart, those sharing both
+ *  name and place with another listed user (case-insensitive), and the one matching what was [typed],
+ *  so you can see it's the user you searched for. Where the place differs, it does the job, and a
+ *  brukeralias isn't shown needlessly - it can look odd, and isn't obviously public. */
+fun needsAlias(users: List<AoUser>, typed: String = ""): Set<String> =
     users.distinctBy { it.alias }.groupBy { fold(it.name.trim()) to fold(it.city.trim()) }
-        .values.filter { it.size > 1 }.flatten().map { it.alias }.toSet()
+        .values.filter { it.size > 1 }.flatten().map { it.alias }.toSet() +
+        users.filter { it.alias.equals(typed.trim(), ignoreCase = true) }.map { it.alias }
 
-/** Whether the picker offers "Legg til «[query]»" as free text. It's the fallback: hidden while the
- *  user search runs (it would flash, then vanish), and when a saved name or a user from the search
- *  matches exactly, so a namesake gets picked by place and alias instead of typed in unlinked. */
-fun canAddFreeText(query: String, searching: Boolean, saved: List<String>, hits: List<AoUser>): Boolean =
-    query.isNotBlank() && !searching && saved.none { fold(it) == fold(query) } && hits.none { fold(it.name) == fold(query) }
+/** [names] with the typed-in [name] replaced by a user's [alias], once. */
+fun linked(names: List<String>, name: String, alias: String): List<String> =
+    names.map { if (it == name) alias else it }.distinct()
 
 /** Short form for the list-screen party header (#176): the first name only. Collisions ("two Annes")
  *  are accepted - the header is one tap from the picker, which spells out the full names. */

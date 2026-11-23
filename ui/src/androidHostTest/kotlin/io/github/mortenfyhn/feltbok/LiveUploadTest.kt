@@ -51,7 +51,7 @@ class LiveUploadTest {
             note(8, "352401", "Uttian", { it.copy(time = noon - day + 11 * 3_600_000, endTime = noon - 10 * 3_600_000) }), // 23:00 -> 02:00
             note(9, "352401", "Uttian", { it.copy(time = noon - 2 * day, endTime = noon, timeUnknown = true) }),
             note(10, "352401", "Uttian", { it.copy(sex = "I par", count = 2) }),
-            note(11, "352401", "Uttian", { it.copy(coObservers = listOf("Per Testesen"), publicComment = "fin") }),
+            note(11, "352401", "Uttian", { it.copy(publicComment = "fin") }),
             coObserver?.let { a -> note(12, "352401", "Uttian", { it.copy(coObservers = listOf(a)) }) },
             note(13, "352401", "Uttian", { it.copy(species = "ub. makrell-/rødnebbterne", latin = "Sterna hirundo/paradisaea") }),
             note(14, "352401", "Uttian", { it.copy(species = "ub. svane", latin = "Cygnus") }),

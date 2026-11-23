@@ -12,12 +12,16 @@ val HttpResult.rejected get() = this is HttpResponse && (status == 401 || status
 private fun headers(vararg extra: Pair<String, String>) =
     mapOf("X-CSRF" to "1", "User-Agent" to "Feltbok/${AppInfo.versionName}") + extra
 
-/** Search users by name (substring match, at most 15 hits). Empty on any failure - offline, or the
- *  undocumented endpoint changed - so the picker just falls back to free text. */
+/** Search users by exact brukeralias, then by name (substring match, at most 15 hits). Empty on any
+ *  failure - offline, or the undocumented endpoints changed - so the picker shows no hits. */
 suspend fun searchAoUsers(platform: Platform, query: String): List<AoUser> {
     val base = Country.userSearchUrl ?: return emptyList()
     val json = platform.httpGet("$base?searchRequest=${uriEncode(query)}", headers(), timeoutMs = 5000).okBody()
-    return json?.let { runCatching { parseAoUsers(it) }.getOrNull() } ?: emptyList()
+    val byName = json?.let { runCatching { parseAoUsers(it) }.getOrNull() } ?: emptyList()
+    // The name search never matches a brukeralias, so also look the query up as one, first.
+    val alias = platform.httpGet("${Country.sitesHost}/core/Users/ByUserAlias?userAlias=${uriEncode(query)}", headers(), timeoutMs = 5000)
+        .okBody()?.let { runCatching { parseAoUsers("[$it]") }.getOrNull() } ?: emptyList()
+    return (alias + byName).distinctBy { it.alias }
 }
 
 /** ByBoundingBox rows for the box, or null on any failure (offline, endpoint changed). */
@@ -103,15 +107,16 @@ sealed interface UploadState {
     data class Finished(val result: UploadResult) : UploadState
 }
 
-/** The public comment as exported: co-observers who aren't [users] (by brukeralias) can't be
- *  linked, so they go into it. */
-fun publicComment(comment: String, coObservers: List<String>, users: Set<String>): String =
-    coObservers.filterNot { it in users }.let { if (it.isEmpty()) comment else Strings.Upload.withCoObservers(comment, it) }
+/** Why [n] can't be exported, from what the app knows without asking the site. [isUser] tells a
+ *  co-observer picked from the user search from a name typed in before, which must be linked. */
+fun localProblem(n: Note, now: Long, isUser: (String) -> Boolean): String? =
+    uploadProblem(n, now)?.let { Strings.Upload.problem(it, n) }
+        ?: n.coObservers.filterNot(isUser).takeIf { it.isNotEmpty() }?.let(Strings.Upload::unlinked)
 
 /** Uploads [notes] to the review page (POST /core/Sightings), one by one. Everything that can be checked is checked first, so a problem blocks the whole
  *  upload before anything is sent. [taxonIds] are the bundled taxon ids by scientific name. [users] are the
- *  co-observers picked from the user search, by brukeralias; anyone else on a note was typed in, and
- *  goes into the public comment. Ids missing from either are looked up. [onSent] gets each uploaded
+ *  co-observers picked from the user search, by brukeralias; anyone else on a note was typed in
+ *  before co-observers had to be users, and blocks the note until linked. Ids missing from either are looked up. [onSent] gets each uploaded
  *  note and its sighting id as it lands, for the caller to keep. */
 suspend fun uploadNotes(
     platform: Platform,
@@ -120,7 +125,6 @@ suspend fun uploadNotes(
     users: Map<String, AoUser>,
     onSent: (Note, Long) -> Unit,
 ): UploadResult {
-    val isUser = { s: String -> s in users }
     val cookie = platform.siteCookie() ?: return UploadResult.NotStarted(Interruption.LoggedOut)
     // Asks for the site's rejection reasons in Norwegian, if it has them.
     val h = headers("Accept" to "application/json", "Cookie" to cookie, "Accept-Language" to "nb-NO,nb;q=0.9,no;q=0.8")
@@ -129,10 +133,9 @@ suspend fun uploadNotes(
     val me = session.okBody()?.let(::parseUserId)
         ?: return UploadResult.NotStarted(if (session.rejected) Interruption.LoggedOut else Interruption.Failed(Strings.Upload.failed(session)))
 
-    val publicComment = { n: Note -> publicComment(n.publicComment, n.coObservers, users.keys) }
     val now = nowMs()
     val problems = LinkedHashMap<Long, String>()
-    notes.forEach { n -> uploadProblem(n, now)?.let { problems[n.id] = Strings.Upload.problem(it, n) } }
+    notes.forEach { n -> localProblem(n, now) { it in users }?.let { problems[n.id] = it } }
     // Look up what the notes refer to. A lookup that gets no answer stops here; one that answers
     // "not found" is the note's problem. A note that passes gets its request body.
     val taxa = HashMap<String, Long?>(taxonIds)
@@ -151,7 +154,7 @@ suspend fun uploadNotes(
             if (r !is HttpResponse) return UploadResult.NotStarted(Interruption.Failed(Strings.Upload.failed(r)))
             taxa[n.latin] = r.okBody()?.let { parseTaxonId(it, n.latin) }
         }
-        for (alias in n.coObservers.filter(isUser).filter { it !in userIds }) {
+        for (alias in n.coObservers.filter { it !in userIds }) {
             val r = get("${Country.sitesHost}/core/Users/ByUserAlias?userAlias=${uriEncode(alias)}")
             if (r !is HttpResponse) return UploadResult.NotStarted(Interruption.Failed(Strings.Upload.failed(r)))
             userIds[alias] = r.okBody()?.let(::parseId)
@@ -167,16 +170,14 @@ suspend fun uploadNotes(
         // A group the lists lack is left to the site.
         val lists = group?.let { groupLists?.get(it) }
         val unfit = lists?.let { unfitOption(n, it) }
-        val coUsers = n.coObservers.filter(isUser)
-        val missing = coUsers.filter { userIds[it] == null }
+        val missing = n.coObservers.filter { userIds[it] == null }
         when {
             taxon == null -> problems[n.id] = Strings.Upload.unknownSpecies
             lists != null && unfit != null -> problems[n.id] = Strings.Upload.notForGroup(unfit, lists.name)
             missing.isNotEmpty() -> problems[n.id] = Strings.Upload.unknownCoObserver(missing.map { users[it]?.name ?: it })
             n.privateComment.length > MAX_COMMENT -> problems[n.id] = Strings.Upload.privateTooLong
             n.publicComment.length > MAX_COMMENT -> problems[n.id] = Strings.Upload.publicTooLong
-            publicComment(n).length > MAX_COMMENT -> problems[n.id] = Strings.Upload.publicTooLongWithCoObservers
-            else -> bodies += n to sightingJson(n, taxon, listOf(me) + coUsers.mapNotNull { userIds[it] }, publicComment(n))
+            else -> bodies += n to sightingJson(n, taxon, listOf(me) + n.coObservers.mapNotNull { userIds[it] })
         }
     }
     if (problems.isNotEmpty()) return UploadResult.Blocked(problems)

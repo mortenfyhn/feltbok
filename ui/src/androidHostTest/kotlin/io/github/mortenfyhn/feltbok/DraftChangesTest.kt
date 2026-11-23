@@ -57,14 +57,4 @@ class DraftChangesTest {
         vm.setCount(2)
         assertFalse(vm.draftOddPair())
     }
-
-    @Test
-    fun aCommentTooLongWithTypedCoObserversCantBeSaved() {
-        vm.editNote(vm.notes.first())
-        vm.dPub = "x".repeat(MAX_COMMENT - 10)
-        vm.dCoObs.add("Ola Nordmann") // typed, so it goes into the comment
-        assertTrue(vm.draftCommentTooLong())
-        vm.dCoObs.clear()
-        assertFalse(vm.draftCommentTooLong())
-    }
 }

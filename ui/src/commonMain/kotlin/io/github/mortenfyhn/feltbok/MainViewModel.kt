@@ -337,18 +337,42 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     private fun syncPartyToNewest() { notes.maxByOrNull { it.time }?.let { storeParty(it.coObservers) } }
 
     /** Users picked from the search, by brukeralias. A note stores a picked user as their alias (what the
-     *  import links on, so export writes it as is) and a free-text name as typed; this map is only for
-     *  showing the alias as a name. */
+     *  export links on). A name typed in before co-observers had to be users is stored as typed, and
+     *  isn't in this map until it's linked to a user ([linkCoObs]). */
     val coObsUsers = mutableStateMapOf<String, AoUser>().apply { putAll(loadCoObsUsers(storage)) }
 
     /** The name to show for a stored co-observer: the user's name for an alias, else the text itself. */
     fun coObsName(s: String): String = coObsUsers[s]?.name ?: s
 
-    /** Add a user from the online search to the draft. */
+    /** Add a user from the online search to the draft. They join your list straight away (at zero
+     *  uses, so ranking still counts real uses), so switching them off doesn't make them vanish. */
     fun addAoUser(u: AoUser) {
         coObsUsers[u.alias] = u
         saveCoObsUsers(storage, coObsUsers.values)
-        addCoObs(u.alias)
+        if (u.alias !in dCoObs) dCoObs.add(u.alias)
+        if (u.alias !in coObsUses) { coObsUses[u.alias] = 0; saveCoObsUses(storage, coObsUses) }
+    }
+
+    /** A name typed in before co-observers had to be users. The export refuses it until it's linked. */
+    fun isUnlinked(name: String) = name !in coObsUsers
+
+    /** Link the typed-in [name] to user [u]: the user takes its place in your list, the party, the
+     *  draft and every note, so one pick fixes all of them. The note open in the editor gets it on
+     *  Lagre, like any other edit there. */
+    fun linkCoObs(name: String, u: AoUser) {
+        coObsUsers[u.alias] = u
+        saveCoObsUsers(storage, coObsUsers.values)
+        coObsUses[u.alias] = (coObsUses[u.alias] ?: 0) + (coObsUses.remove(name) ?: 0)
+        saveCoObsUses(storage, coObsUses)
+        if (name in dCoObs) dLinked = true
+        val draft = linked(dCoObs, name, u.alias)
+        dCoObs.clear(); dCoObs.addAll(draft)
+        if (name in party) storeParty(linked(party, name, u.alias))
+        for (i in notes.indices) if (notes[i].id != editingId && name in notes[i].coObservers) {
+            notes[i] = notes[i].copy(coObservers = linked(notes[i].coObservers, name, u.alias))
+            recheckProblem(notes[i].id)
+        }
+        persist()
     }
 
     /** Known co-observer names for the picker (pure ordering in [coObserverOptions]). */
@@ -356,17 +380,6 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
 
     /** Toggle a name on/off the draft's co-observers. */
     fun toggleCoObs(name: String) { if (!dCoObs.remove(name)) dCoObs.add(name) }
-
-    /** Add a free-text name to the draft (deduped, trimmed); no-op on blank. The name joins the
-     *  autocomplete register straight away (at zero uses, so ranking still counts real uses) - it
-     *  used to get in only on save, so un-ticking a just-typed name made it vanish from the picker
-     *  entirely. Only Slett removes a name now. */
-    fun addCoObs(name: String) {
-        val n = name.trim()
-        if (n.isBlank()) return
-        if (n !in dCoObs) dCoObs.add(n)
-        if (n !in coObsUses) { coObsUses[n] = 0; saveCoObsUses(storage, coObsUses) }
-    }
 
     /** Switch everyone off the draft; the party syncs to this on save. */
     fun clearCoObs() = dCoObs.clear()
@@ -436,6 +449,10 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     var dUncertain by mutableStateOf(false)
     val dCoObs = mutableStateListOf<String>()      // co-observers on the draft (#128)
     var dHideUntil by mutableStateOf<Long?>(null)  // hide from others until this date (#181); null = not hidden
+
+    // A co-observer on the draft was linked to a user. Lagre then has something to save, even when
+    // the user's alias is the typed name itself.
+    private var dLinked by mutableStateOf(false)
     val isEditing: Boolean get() = editingId != null
     val editingExported: Boolean get() = editingId?.let { id -> notes.firstOrNull { it.id == id }?.sightingId } != null
 
@@ -444,9 +461,9 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
      *  counts if a field changed from the saved note, a batch edit if it would write anything. */
     /** The draft can't be exported as it is; the editor won't save it until it's fixed. */
     fun draftOddPair() = oddPair(dSex, dCount)
-    fun draftCommentTooLong() = publicComment(dPub, dCoObs, coObsUsers.keys).length > MAX_COMMENT
 
     fun draftHasChanges(): Boolean {
+        if (dLinked) return true
         if (batchEditing) return !batchChange().isNoOp
         val orig = editingId?.let { id -> notes.firstOrNull { it.id == id } } ?: return true
         val loc = dLoc
@@ -555,7 +572,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         editingId = null; changingSpecies = false; fromCopy = false
         dSpecies = ""; dLatin = ""; dCount = 1
         dAge = ""; dAct = ""; dSex = ""; dPub = ""; dPriv = ""; dUncertain = false
-        dLoc = null; dTime = 0L; dEndTime = null; dTimeUnknown = false; dHideUntil = null
+        dLoc = null; dTime = 0L; dEndTime = null; dTimeUnknown = false; dHideUntil = null; dLinked = false
         dCoObs.clear(); dCoObs.addAll(party)   // a new obs inherits the current party (#128)
     }
 
@@ -606,7 +623,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         dPub = n.publicComment; dPriv = n.privateComment
         dTime = n.time; dEndTime = n.endTime; dTimeUnknown = n.timeUnknown; dUncertain = n.uncertain
         dCoObs.clear(); dCoObs.addAll(n.coObservers)
-        dHideUntil = n.hideUntil
+        dHideUntil = n.hideUntil; dLinked = false
         dLoc = localities.firstOrNull { it.lokalitet == n.locName && it.lat == n.lat && it.lon == n.lon }
             ?: Locality(n.locId, n.locName, "", "", n.lat, n.lon, 0, 0.0)
         screen = Screen.DETAIL
@@ -970,7 +987,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         dTime = shared { it.time } ?: 0L
         dEndTime = shared { it.endTime }
         dTimeUnknown = false   // batch edit doesn't touch the no-time flag; keep the checkbox off
-        dHideUntil = shared { it.hideUntil }
+        dHideUntil = shared { it.hideUntil }; dLinked = false
 
         batchBaseline = BatchBaseline(dSpecies, dLatin, dCount, dAge, dSex, dAct, locKey, dTime, dEndTime, dCoObs.toList(), dHideUntil)
         batchEditing = true
@@ -1121,17 +1138,19 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         startBatchEdit()
     }
 
-    // A note leaves the problem list once it passes the local checks (the next upload checks the
-    // rest again). Still failing, it stays, with the reason it fails for now.
     private fun returnToUpload(ids: Set<Long>) {
         fixingForUpload = null
         showExport = true
-        for (id in ids) {
-            val n = notes.firstOrNull { it.id == id }
-            val problem = n?.let { uploadProblem(it, nowMs()) } // null too when deleted in the editor
-            if (problem == null) dropProblem(id)
-            else updateResult { r -> if (r is UploadResult.Blocked) UploadResult.Blocked(r.problems + (id to Strings.Upload.problem(problem, n))) else r }
-        }
+        ids.forEach(::recheckProblem)
+    }
+
+    // A note leaves the problem list once it passes the local checks (the next upload checks the
+    // rest again). Still failing, it stays, with the reason it fails for now.
+    private fun recheckProblem(id: Long) {
+        val n = notes.firstOrNull { it.id == id }
+        val problem = n?.let { localProblem(it, nowMs()) { s -> s in coObsUsers } } // null too when deleted in the editor
+        if (problem == null) dropProblem(id)
+        else updateResult { r -> if (r is UploadResult.Blocked) UploadResult.Blocked(r.problems + (id to problem)) else r }
     }
 
     private fun dropProblem(id: Long) = updateResult { r ->

@@ -1,8 +1,7 @@
 package io.github.mortenfyhn.feltbok
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Unit tests for the co-observer picker logic (#128). The sticky party itself is state, not logic
@@ -48,14 +47,16 @@ class CoObserversTest {
     }
 
     @Test
-    fun freeTextIsOfferedOnlyWhenNothingMatchesExactly() {
-        val inge = AoUser("Inge Berg", "ingeb", "Bergen")
-        assertTrue(canAddFreeText("Inge Berg", searching = false, saved = emptyList(), hits = emptyList()))  // offline / not found
-        assertFalse(canAddFreeText("Inge Berg", searching = true, saved = emptyList(), hits = emptyList()))
-        assertFalse(canAddFreeText("inge berg", searching = false, saved = listOf("Inge Berg"), hits = emptyList()))
-        assertFalse(canAddFreeText("inge berg", searching = false, saved = emptyList(), hits = listOf(inge)))
-        assertTrue(canAddFreeText("Inge", searching = false, saved = emptyList(), hits = listOf(inge)))       // partial hit only
-        assertFalse(canAddFreeText(" ", searching = false, saved = emptyList(), hits = emptyList()))
+    fun aliasShowsWhenItIsWhatWasTyped() {
+        val users = listOf(AoUser("Inge Berg", "Ibe55", "Ranheim"), AoUser("Inge Berg", "ib2", "Oslo"))
+        assertEquals(setOf("Ibe55"), needsAlias(users, " ibe55"))
+        assertEquals(emptySet<String>(), needsAlias(users, "Inge"))
+    }
+
+    @Test
+    fun linkingReplacesTheTypedNameOnce() {
+        assertEquals(listOf("kari", "per"), linked(listOf("Kari Nordmann", "per"), "Kari Nordmann", "kari"))
+        assertEquals(listOf("kari"), linked(listOf("Kari Nordmann", "kari"), "Kari Nordmann", "kari")) // already on
     }
 
     @Test
@@ -66,5 +67,16 @@ class CoObserversTest {
             listOf(AoUser("Audun Amundsen", "Teupaksa", "Trondheim", 39931), AoUser("Uten By", "utenby", "", 2)),
             parseAoUsers(json),
         )
+    }
+
+    @Test
+    fun searchFindsAUserByAliasFirst() {
+        val p = FakePlatform()
+        p.answers["ByUserAlias?userAlias=CAS66"] = { """{"id":7,"name":"Christian Sjødin","userAlias":"CAS66","city":"Oslo"}""" }
+        p.answers["Users/Search"] = {
+            """[{"id":8,"name":"Caspar Jung","userAlias":"CasparJung","city":"Greifswald"},
+            {"id":7,"name":"Christian Sjødin","userAlias":"CAS66","city":"Oslo"}]"""
+        }
+        assertEquals(listOf("CAS66", "CasparJung"), runBlocking { searchAoUsers(p, "CAS66") }.map { it.alias })
     }
 }

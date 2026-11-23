@@ -83,6 +83,18 @@ class EditFlowTest {
         rule.onNodeWithText(Strings.Detail.save).assertIsNotEnabled()
     }
 
+    /** An end before the start is kept and marked, and the time editor won't close on it. */
+    @Test
+    fun anEndBeforeTheStartBlocksTheTimeEditor() {
+        val vm = start()
+        rule.runOnUiThread { vm.seedNote("kjøttmeis") }
+        rule.onNodeWithText("kjøttmeis", substring = true).performClick()
+        rule.onNodeWithText(Strings.Detail.time).performClick()
+        rule.runOnUiThread { vm.dEndTime = vm.dTime - 3_600_000 } // as if picked in the end's time dialog
+        rule.onNodeWithText(Strings.Time.endBeforeStart).assertIsDisplayed()
+        rule.onNodeWithText(Strings.Time.done).assertIsNotEnabled()
+    }
+
     @Test
     fun batchEditWritesOnlyToTheMarkedNotes() {
         val vm = start()

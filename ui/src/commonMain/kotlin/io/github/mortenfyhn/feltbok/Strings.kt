@@ -148,7 +148,7 @@ object Strings {
     object CoObs {
         const val title = "Medobservatører"
         fun titleCount(n: Int) = "$title ($n)"   // with anyone switched on: how many, for a big party
-        const val placeholder = "Søk eller skriv navn…"
+        const val placeholder = "Søk etter navn…"
         const val done = "Ferdig"
         const val allOff = "Ingen medobservatører" // the picker's footer: switches everyone off
 
@@ -157,7 +157,8 @@ object Strings {
         const val none = "Ingen medobservatører valgt"
         const val remove = "Slett"   // delete the marked names from the autocomplete list entirely
         fun forgot(n: Int) = "Sletta $n ${if (n == 1) "medobservatør" else "medobservatører"}"
-        fun add(name: String) = "Legg til «$name»"
+        const val unlinked = "Må knyttes til Artsobservasjoner"
+        fun linkPrompt(name: String) = "Hvilken bruker er «$name»?"
         const val searching = "Søker…"   // while the Artsobservasjoner user search runs
     }
 
@@ -168,6 +169,7 @@ object Strings {
         const val now = "Nå"
         const val done = "OK"
         const val noTime = "Uten klokkeslett"
+        const val endBeforeStart = "Sluttid er før starttid"
     }
 
     object Export {
@@ -204,7 +206,7 @@ object Strings {
         fun notForGroup(value: String, group: String) = "«$value» kan ikke brukes på ${group.lowercase()}"
         const val privateTooLong = "Privat kommentar er for lang (maks 254 tegn)"
         const val publicTooLong = "Åpen kommentar er for lang (maks 254 tegn)"
-        const val publicTooLongWithCoObservers = "Åpen kommentar blir for lang (maks 254 tegn) med medobservatørene som ikke er valgt fra brukersøket"
+        fun unlinked(names: List<String>) = "${andList(names.map { "«$it»" })} må knyttes til Artsobservasjoner"
         fun unknownCoObserver(names: List<String>) =
             "${if (names.size == 1) "Brukeren" else "Brukerne"} ${andList(names)} finnes ikke på Artsobservasjoner"
         private fun andList(xs: List<String>) = if (xs.size < 2) xs.joinToString() else xs.dropLast(1).joinToString() + " og " + xs.last()
@@ -219,12 +221,9 @@ object Strings {
             UploadProblem.UNKNOWN_ACTIVITY -> "Ugyldig aktivitet «${n.activity}»"
             UploadProblem.ODD_PAIR -> oddPair
             UploadProblem.FUTURE -> "Datoen er i framtida"
-            UploadProblem.END_BEFORE_START -> "Sluttid er før starttid"
+            UploadProblem.END_BEFORE_START -> Time.endBeforeStart
         }
 
-        /** The public comment with co-observers who aren't users added, since they can't be linked. */
-        fun withCoObservers(comment: String, names: List<String>) =
-            listOf(comment.trim(), "Medobservatør: ${names.joinToString()}").filter { it.isNotEmpty() }.joinToString(". ")
         fun failed(r: HttpResult) = Sync.failed(r)
 
         /** Why an export stopped after it had started sending. */

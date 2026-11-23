@@ -60,6 +60,17 @@ class ExportFlowTest {
      * keeps its sighting id, and the screen ends on the result. The progress bar once crashed the app
      * right after the last note was sent, which only the screen could show.
      */
+    /** You may want to review what's on the site without sending anything first. */
+    @Test
+    fun theReviewPageIsOneTapAwayBeforeExporting() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = MainViewModel(FakeArtsobs(AndroidPlatform(app)))
+        rule.setContent { App(vm) }
+        rule.runOnUiThread { vm.seedNote("kjøttmeis") }
+        rule.onNodeWithText(Strings.Notes.export).performClick()
+        rule.onNodeWithText(Strings.Upload.openReview).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun exportingSendsTheNotesAndShowsTheResult() {
         val app = ApplicationProvider.getApplicationContext<Application>()
