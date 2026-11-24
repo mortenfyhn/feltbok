@@ -768,16 +768,6 @@ private val GroupIcon = ImageVector.Builder("Group", 24.dp, 24.dp, 24f, 24f).add
     fill = SolidColor(Color.Black),
 ).build()
 
-// Material Symbols' "upload" (an arrow out of a tray), inlined like GroupIcon. Its paths use the
-// 0..960 grid with y running from -960, hence the shift.
-private val UploadIcon = ImageVector.Builder("Upload", 24.dp, 24.dp, 960f, 960f).addGroup(translationY = 960f).addPath(
-    addPathNodes(
-        "M440,-320v-326L336,-542l-56,-58 200,-200 200,200 -56,58 -104,-104v326h-80Z" +
-            "M240,-160q-33,0 -56.5,-23.5T160,-240v-120h80v120h480v-120h80v120q0,33 -23.5,56.5T720,-160H240Z",
-    ),
-    fill = SolidColor(Color.Black),
-).clearGroup().build()
-
 /** Append [text] bolding only the ♂/♀ glyphs (with their trailing VS15), so a "(♀)" form keeps its
  *  parens at regular weight — bold parens would dwarf the thin symbol, which barely thickens itself. */
 private fun AnnotatedString.Builder.appendBoldSymbols(text: String) {
@@ -899,13 +889,7 @@ private fun NoteRow(
                     Text(n.locName, color = cs.onSurface, fontSize = 13.sp, textAlign = TextAlign.End,   // [2] locality
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // A no-time obs has no clock to show; a blanked-out clock marks it (the day header carries the date).
-                    Row(verticalAlignment = Alignment.CenterVertically) {   // [3] exported mark + timestamp
-                        if (n.sightingId != null) {
-                            Icon(UploadIcon, Strings.Upload.exported, Modifier.size(14.dp), tint = cs.onSurfaceVariant)
-                            Spacer(Modifier.width(3.dp))
-                        }
-                        Text(if (n.timeUnknown) "--:--" else shortTime(n.time), color = cs.onSurfaceVariant, fontSize = 13.sp)
-                    }
+                    Text(if (n.timeUnknown) "--:--" else shortTime(n.time), color = cs.onSurfaceVariant, fontSize = 13.sp)   // [3] timestamp
                 },
             ) { measurables, constraints ->
                 val w = constraints.maxWidth
@@ -1661,14 +1645,6 @@ fun DetailScreen(vm: MainViewModel) {
             // after this date, so a crowd doesn't turn up to search for it. Only the Norwegian
             // template has the column, so the row is absent where the value couldn't be exported.
             if (Country.hideUntilCol != null) HideUntilRow(vm, batch)
-            // Edits don't reach the site, so say the note is there already (see save()).
-            // The same icon as the list's mark, so the two read as one thing.
-            if (vm.editingExported) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(UploadIcon, null, Modifier.size(14.dp), tint = cs.onSurfaceVariant)
-                    Text(Strings.Upload.exported, Modifier.padding(start = 6.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
-                }
-            }
         }
         // Delete and save sit side by side - red left, green right - so the destructive action
         // isn't stacked directly under the thumb's path to Lagre, where it was easy to hit by
@@ -2089,9 +2065,7 @@ private fun LazyListScope.problemNotes(
 }
 
 /** Full-page upload: sends the notes to Artsobservasjoner's review page, lists any that need fixing
- *  first, and offers to delete the sent ones from the app. A note remembers it was sent (its
- *  sightingId), so this works on a later visit too, and an export skips what's sent already. Shown as an overlay over the
- *  list (via showExport), so it needs its own opaque background. */
+ *  first, and offers to delete the sent ones from the app. Shown as an overlay over the list (via showExport), so it needs its own opaque background. */
 @Composable
 fun ExportScreen(vm: MainViewModel) {
     val cs = MaterialTheme.colorScheme
@@ -2103,7 +2077,7 @@ fun ExportScreen(vm: MainViewModel) {
     val state = vm.upload
     val running = state is UploadState.Running
     val result = (state as? UploadState.Finished)?.result
-    val sent = exported.count { it.sightingId != null }
+    val sent = exported.count { it.id in vm.sentThisVisit }
     val unsent = exported.size - sent
     val allSent = state is UploadState.Finished && unsent == 0
     val problems = vm.exportProblems()
@@ -2148,14 +2122,11 @@ fun ExportScreen(vm: MainViewModel) {
                         // With large text: balanced lines, centred, instead of a lone "(30)".
                         Text(text, textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
                     }
-                    // All sent already: send them again, for notes deleted on the site.
-                    val again = sentBefore == exported.size && exported.isNotEmpty()
                     // Off while it runs, once all are sent, and while all that's left needs a fix.
-                    val enabled = !running && !allSent && (again || left > 0)
-                    Button(onClick = { if (again) vm.exportAgain() else vm.uploadExported() }, m, enabled) {
+                    val enabled = !running && !allSent && left > 0
+                    Button(onClick = { vm.uploadExported() }, m, enabled) {
                         label(
                             when {
-                                again -> Strings.Upload.again(exported.size)
                                 left == 0 -> Strings.Upload.button(exported.size, all = !isSelection)
                                 // Skips the notes listed as needing a fix.
                                 skipped > 0 -> Strings.Upload.rest(left)
@@ -2201,7 +2172,6 @@ fun ExportScreen(vm: MainViewModel) {
                 ) {
                     Text(Strings.Upload.openReview)
                 }
-                // Whenever some are sent, also on a later visit: you may delete them days after.
                 if (sent > 0 && !running) {
                     // A button, so it doesn't read as one more red error line. A single note deletes
                     // straight through (the undo snackbar catches a mistap); more than one asks first,

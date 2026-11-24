@@ -44,8 +44,8 @@ class ExportVisitTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun export(start: () -> Unit = { vm.uploadExported() }) {
-        start()
+    private fun export() {
+        vm.uploadExported()
         val until = System.currentTimeMillis() + 5000
         while (vm.upload !is UploadState.Finished) {
             check(System.currentTimeMillis() < until) { "timed out waiting for the export" }
@@ -53,7 +53,7 @@ class ExportVisitTest {
         }
     }
 
-    private fun sent() = vm.notes.filter { it.sightingId != null }.map { it.id }.sorted()
+    private fun sent() = vm.sentThisVisit.sorted()
 
     @Test
     fun aRetrySendsOnlyTheUnsent() {
@@ -70,29 +70,20 @@ class ExportVisitTest {
         assertEquals(listOf(1L, 2L, 3L), sent())
     }
 
-    // Regression: a later visit sent every note again, duplicating the ones already on the site.
+    // Export some, then all: a later visit sends what it's asked to, also the notes sent before.
     @Test
-    fun aLaterVisitSendsOnlyNotesAddedSince() {
-        vm.openExport()
+    fun aLaterVisitSendsEveryNote() {
+        vm.setSelection(listOf(1L, 2L))
+        vm.exportSelected()
         export()
         vm.closeExport()
-        vm.notes += vm.notes[0].copy(id = 4L, sightingId = null)
+        assertEquals(listOf(1L, 2L), vm.selected.sorted()) // still marked, for Slett in the list
 
+        vm.clearSelection()
         vm.openExport()
         p.posts.clear()
         export()
-        assertEquals(1, p.posts.size)
-        assertEquals(listOf(1L, 2L, 3L, 4L), sent())
-    }
-
-    @Test
-    fun exportAgainSendsEveryNote() {
-        vm.openExport()
-        export()
-        p.posts.clear()
-        export { vm.exportAgain() }
         assertEquals(3, p.posts.size)
-        assertEquals(listOf(4L, 5L, 6L), vm.notes.mapNotNull { it.sightingId }.sorted()) // the new sightings
     }
 
     @Test
