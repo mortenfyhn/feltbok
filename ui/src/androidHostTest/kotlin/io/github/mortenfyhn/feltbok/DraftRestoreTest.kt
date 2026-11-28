@@ -1,8 +1,11 @@
 package io.github.mortenfyhn.feltbok
 
 import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -22,8 +25,13 @@ class DraftRestoreTest {
     @Before
     fun setUp() = Dispatchers.setMain(main)
 
+    private val scope = CoroutineScope(main)
+
     @After
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        scope.cancel()
+        Dispatchers.resetMain()
+    }
 
     private fun note(id: Long) = Note(
         id = id, time = id, species = "gråspurv", latin = "Passer domesticus", count = 1, age = "", activity = "",
@@ -36,12 +44,15 @@ class DraftRestoreTest {
         main.scheduler.advanceUntilIdle()
     }
 
+    /** A view model with its draft writer running, as the app's UI runs it. */
+    private fun start() = loadedViewModel(platform).also { vm -> scope.launch { vm.keepDraftSaved() } }
+
     /** The app after Android killed it: a new view model on the same files. */
-    private fun restart() = loadedViewModel(platform)
+    private fun restart() = start()
 
     @Test
     fun aNewNoteSurvives() {
-        val vm = loadedViewModel(platform)
+        val vm = start()
         vm.startAdd()
         vm.pickArbitrarySpecies("kjøttmeis")
         vm.setCount(3)
@@ -58,7 +69,7 @@ class DraftRestoreTest {
     @Test
     fun anEditSurvives() {
         saveNotes(platform.storage, listOf(note(1), note(2)))
-        val vm = loadedViewModel(platform)
+        val vm = start()
         vm.editNote(vm.notes.first { it.id == 1L })
         vm.dPriv = "hørt, ikke sett"
         settle()
@@ -72,7 +83,7 @@ class DraftRestoreTest {
     @Test
     fun aBatchEditSurvives() {
         saveNotes(platform.storage, listOf(note(1), note(2).copy(age = "Adult")))
-        val vm = loadedViewModel(platform)
+        val vm = start()
         vm.setSelection(listOf(1, 2))
         vm.startBatchEdit()
         vm.setCount(5)
@@ -87,7 +98,7 @@ class DraftRestoreTest {
 
     @Test
     fun aClosedEditorLeavesNoDraft() {
-        val vm = loadedViewModel(platform)
+        val vm = start()
         for (close in listOf(vm::save, vm::cancel, vm::discardDraft)) {
             vm.startAdd()
             vm.pickArbitrarySpecies("kjøttmeis")

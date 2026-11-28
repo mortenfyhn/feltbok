@@ -1182,13 +1182,14 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     // Android may kill the app in the background, as while you take a photo, and the draft lives
     // only here. So keep it in a file, and reopen the editor with it at the next launch. Last in the
     // class, so every property it touches is set up first.
-    init {
-        loadDraft(storage)?.let(::restoreDraft)
-        viewModelScope.launch {
-            snapshotFlow { openDraft() }.collectLatest { d ->
-                if (d != null) delay(500)   // write once typing pauses; a closed editor clears it at once
-                saveDraft(storage, d)
-            }
+    init { loadDraft(storage)?.let(::restoreDraft) }
+
+    /** Keep the draft file up to date until cancelled. The UI runs it, not [viewModelScope]: the
+     *  snapshot observer holds this view model, and tests build many that are never cleared. */
+    suspend fun keepDraftSaved() {
+        snapshotFlow { openDraft() }.collectLatest { d ->
+            if (d != null) delay(500)   // write once typing pauses; a closed editor clears it at once
+            saveDraft(storage, d)
         }
     }
 
