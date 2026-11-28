@@ -29,6 +29,7 @@
 - Er posisjonen slått av, står det «GPS er av» i stedet for at appen leter etter GPS i det uendelige.
 - Kartet på Android henger bedre med når du drar og zoomer.
 - Fiksa to krasj: når appen ble stoppa midt i henting av lokaliteter, og ved eksport på wifi med innloggingsside.
+- Det du holder på å skrive inn blir ikke borte om telefonen stopper appen, for eksempel mens du tar bilde.
 
 ## v1.5 (13. november 2026)
 

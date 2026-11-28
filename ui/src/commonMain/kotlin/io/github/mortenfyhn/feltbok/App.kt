@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 fun App(vm: MainViewModel, screens: @Composable (LazyListState) -> Unit = { Screens(vm, it) }) {
     AppTheme {
         val snackbar = remember { SnackbarHostState() }
+        LaunchedEffect(vm) { vm.keepDraftSaved() }
         // After a delete or a draft discard, offer to undo it (#122). Keyed on undoToken so a fresh
         // snackbar shows per action; hosted here (not on the list) so it survives the switch to LIST.
         // It clears on whichever comes first: you tap Angre, the duration elapses, or you
