@@ -2078,9 +2078,14 @@ fun ExportScreen(vm: MainViewModel) {
     val running = state is UploadState.Running
     val result = (state as? UploadState.Finished)?.result
     val sent = exported.count { it.id in vm.sentThisVisit }
-    val unsent = exported.size - sent
-    val allSent = state is UploadState.Finished && unsent == 0
     val problems = vm.exportProblems()
+    // The notes with errors are skipped. While it runs, how many were skipped when it was tapped.
+    val skipped = (state as? UploadState.Running)?.skipped ?: problems.size
+    // The bar counts only the notes it tries to send.
+    val total = exported.size - skipped
+    val allSent = state is UploadState.Finished && sent > 0 && sent == total
+    // Those left out on purpose by "Eksporter resten" are hidden, as with a selection.
+    val shown = problems.filterKeys { it !in vm.skippedThisVisit }
 
     val selecting = vm.selectionMode
     val haptic = LocalHapticFeedback.current
@@ -2095,7 +2100,7 @@ fun ExportScreen(vm: MainViewModel) {
         // The problem notes run edge to edge like the list's rows; everything else keeps a margin.
         val side = Modifier.padding(horizontal = 16.dp)
         val listState = rememberLazyListState()
-        val groups = groupNotesByDay(exported.filter { it.id in problems }, Strings.dateNames)
+        val groups = groupNotesByDay(exported.filter { it.id in shown }, Strings.dateNames)
         val orderedIds = groups.flatMap { g -> g.notes.map { it.id } }
         val orderedIndex = remember(orderedIds) { orderedIds.withIndex().associate { (i, id) -> id to i } }
         val ds = remember { DragSelect<Long>({ vm.selected.toSet() }, vm::setSelection) }
@@ -2115,25 +2120,21 @@ fun ExportScreen(vm: MainViewModel) {
                 } else {
                     // While it runs, the label it had when tapped.
                     val sentBefore = (state as? UploadState.Running)?.sentBefore ?: sent
-                    val skipped = (state as? UploadState.Running)?.skipped ?: problems.size
-                    val left = exported.size - sentBefore - skipped
+                    val left = total - sentBefore
                     val m = side.align(Alignment.CenterHorizontally).padding(top = 12.dp)
                     val label = @Composable { text: String ->
                         // With large text: balanced lines, centred, instead of a lone "(30)".
                         Text(text, textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
                     }
-                    // Off while it runs, once all are sent, and while all that's left needs a fix.
-                    val enabled = !running && !allSent && left > 0
-                    Button(onClick = { vm.uploadExported() }, m, enabled) {
+                    // Off while it runs, and when all that's left has errors.
+                    Button(onClick = { vm.uploadExported() }, m, enabled = !running && left > 0) {
                         label(
                             when {
-                                left == 0 -> Strings.Upload.button(exported.size, all = !isSelection)
-                                // Skips the notes listed as needing a fix.
-                                skipped > 0 -> Strings.Upload.rest(left)
-                                sentBefore == 0 -> Strings.Upload.button(exported.size, all = !isSelection)
-                                // Stopped on this visit: the app doesn't know whether the problem is gone.
-                                result != null -> Strings.Upload.retry(left)
-                                else -> Strings.Upload.rest(left)
+                                // Some sent or with errors, also after an export stopped.
+                                left > 0 && (sentBefore > 0 || skipped > 0) -> Strings.Upload.rest(left)
+                                // Sent all but those with errors: greyed, the label barely changes from the tap.
+                                left == 0 && sentBefore > 0 && skipped > 0 -> Strings.Upload.rest(sent)
+                                else -> Strings.Upload.button(exported.size, all = !isSelection)
                             },
                         )
                     }
@@ -2141,12 +2142,12 @@ fun ExportScreen(vm: MainViewModel) {
                 if (state != UploadState.Idle) {
                     // How many of the notes are sent; it stays where an export stopped.
                     // The bar reads its value later, when it draws: give it this value, not the view model's.
-                    val fraction = sent / exported.size.coerceAtLeast(1).toFloat()
+                    val fraction = sent / total.coerceAtLeast(1).toFloat()
                     LinearProgressIndicator({ fraction }, side.fillMaxWidth().padding(top = 16.dp).height(6.dp), gapSize = 0.dp, drawStopIndicator = {})
                     if (allSent) {
                         Text(Strings.Upload.allExported(sent), side.padding(top = 6.dp), color = cs.primary, fontWeight = FontWeight.Medium)
                     } else {
-                        Text(Strings.Upload.exportedOf(sent, exported.size), side.padding(top = 6.dp), fontSize = 14.sp, color = cs.onSurfaceVariant)
+                        Text(Strings.Upload.exportedOf(sent, total), side.padding(top = 6.dp), fontSize = 14.sp, color = cs.onSurfaceVariant)
                     }
                 }
                 val reason = @Composable { i: Interruption? ->
@@ -2157,13 +2158,7 @@ fun ExportScreen(vm: MainViewModel) {
                     is UploadResult.NotStarted -> reason(result.why)
                     is UploadResult.Done -> reason(result.stopped)
                 }
-                if (problems.isNotEmpty()) {
-                    Text(Strings.Upload.blocked(problems.size), side.padding(top = 12.dp, bottom = 8.dp), color = cs.error, fontWeight = FontWeight.Medium)
-                }
-            } }
-            problemNotes(vm, groups, problems, ds) { vm.fixForUpload(it) }
-            item(key = "bottom") { Column(Modifier.fillMaxWidth()) {
-                // Always there: what's waiting on the site may come from an earlier export, or another app.
+                // Above the notes with errors, so they don't push it down. Always there: what's waiting on the site may come from an earlier export, or another app.
                 // Green text: Material's default grey reads as disabled.
                 OutlinedButton(
                     onClick = { platform.openUrl(Strings.Upload.reviewUrl) },
@@ -2183,7 +2178,11 @@ fun ExportScreen(vm: MainViewModel) {
                         Text(Strings.Upload.clearExported(sent), textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
                     }
                 }
+                if (shown.isNotEmpty()) {
+                    Text(Strings.Upload.blocked(shown.size), side.padding(top = 24.dp, bottom = 8.dp), fontWeight = FontWeight.Medium)
+                }
             } }
+            problemNotes(vm, groups, shown, ds) { vm.fixForUpload(it) }
         }
     }
     if (confirmClear) {

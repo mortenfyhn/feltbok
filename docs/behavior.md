@@ -419,29 +419,32 @@ locality that still exists, known age, sex and activity, an even count for "I pa
 future, an end after the start), then against the site (the taxon id when the bundled list lacks
 it or the species was typed in, co-observers linked to users and their user ids, the comments' length). Any problem
 blocks the whole export, so it never stops halfway over something the app could find. The notes
-that need fixing are listed like the main list, each with what's wrong (the fix is left out where
-it's obvious); a tap opens the editor and returns to the export screen. The export button becomes
-"Eksporter resten (27)", which sends the others and leaves those to fix listed. The notes to fix are
+with errors are listed like the main list under "3 observasjoner må rettes før eksport", each with
+what's wrong (the fix is left out where it's obvious); a tap opens the editor and returns to the
+export screen. The export button becomes "Eksporter resten (27)", which sends the others. Those it
+leaves out are then hidden, as with a selection: they stay in the main list. They are
 marked as in the list (long-press, drag, day headers), and the bar over the header offers Endre and
 Slett for the marked ones. Endre returns to the export screen, where the fixed notes leave the list.
 The export screen keeps its own marks: the list's marks are back when you leave it.
 
-While it sends, a bar and "12 av 30 eksportert" show how far it got, and the greyed button keeps
-the label it was tapped with. The bar stays where an export stopped (at 0 when nothing was sent):
+While it sends, a bar and "12 av 27 eksportert" show how far it got, and the greyed button keeps
+the label it was tapped with. The bar counts only the notes it sends, not those with errors. It
+stays where an export stopped (at 0 when nothing was sent):
 - A lost connection or login stops it, with the reason under the bar, and the button becomes
-  "Prøv igjen (18 gjenstår)".
+  "Eksporter resten (15)".
 - A note the site rejects is listed with the site's own reason (asked for in Norwegian, without
-  its "Invalid arguments: " prefix), under the same "må rettes" heading; the rest are sent.
+  its "Invalid arguments: " prefix), under the same heading; the rest are sent.
 
 The screen remembers what it sent only while it's open, so a retry or "Eksporter resten" never
 sends a note twice. The next visit sends exactly what it's asked to, including notes sent before:
 duplicates are the user's call, and «Kontroller funn» shows them. Each note keeps its sighting id
 from the site, but nothing uses it yet.
 
-When all are sent, the bar is full and reads "✓ 30 av 30 eksportert" and the export button stays
-off for the rest of the visit. "Åpne «Kontroller funn»" (the old site's review page, which most
+When all are sent, the bar is full and reads "✓ 27 av 27 eksportert", and the export button is off.
+After "Eksporter resten" it keeps its label, "Eksporter resten (27)", so it barely changes. "Åpne «Kontroller funn»" (the old site's review page, which most
 users prefer) is always there, also before exporting. Once some notes are sent on this visit,
-"Slett eksporterte observasjoner fra appen (30)" shows too, which deletes only the sent notes.
+"Slett eksporterte observasjoner fra appen (27)" shows too, which deletes only the sent notes. Both
+sit above any notes with errors, so a long list doesn't push them down.
 Deleting follows the list's `Slett` rule: more than one asks first, a single one goes straight away, both undoable, and
 the notes land in the papirkurv.
 

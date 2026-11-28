@@ -89,8 +89,9 @@ class ExportFlowTest {
         assertEquals(setOf(1L, 2L), vm.notes.mapNotNull { it.sightingId }.toSet())
     }
 
-    /** A note that needs fixing blocks the export; "Eksporter resten" sends the others, and the
-     *  screen then offers to delete just those, with the note to fix still listed. */
+    /** A note with errors blocks the export; "Eksporter resten" sends the others, and the screen
+     *  then offers to delete just those, with the note with errors hidden. The bar counts only
+     *  the notes it sends. */
     @Test
     fun exportingTheRestLeavesTheNoteToFix() {
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -107,8 +108,26 @@ class ExportFlowTest {
         rule.onNodeWithText(Strings.Upload.rest(1)).performClick()
         rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(Strings.Upload.clearExported(1)).fetchSemanticsNodes().isNotEmpty() }
 
-        rule.onNodeWithText(Strings.Upload.exportedOf(1, 2)).assertIsDisplayed()
-        rule.onNodeWithText(Strings.Upload.blocked(1)).assertIsDisplayed()
+        rule.onNodeWithText(Strings.Upload.allExported(1)).assertIsDisplayed()
+        // Greyed with the label it was tapped with.
+        rule.onNodeWithText(Strings.Upload.rest(1)).assertIsNotEnabled()
+        // Left out on purpose, so hidden, as with a selection.
+        rule.onNodeWithText(Strings.Upload.blocked(1)).assertDoesNotExist()
+        rule.onNodeWithText(vm.exportProblems().values.single(), substring = true).assertDoesNotExist()
+    }
+
+    /** An export that stops offers the same "Eksporter resten", with what's left. */
+    @Test
+    fun anExportThatStopsOffersTheRest() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = MainViewModel(FakeArtsobs(AndroidPlatform(app), offlineAfter = 1))
+        rule.setContent { App(vm) }
+        rule.runOnUiThread { vm.seedNote("kjøttmeis"); vm.seedNote("blåmeis"); vm.seedNote("grønnfink") }
+
+        rule.onNodeWithText(Strings.Notes.export).performClick()
+        rule.onNodeWithText(Strings.Upload.button(3, all = true)).performClick()
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(Strings.Upload.rest(2)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(Strings.Upload.exportedOf(1, 3)).assertIsDisplayed()
     }
 
     /** The notes to fix are marked as in the list: a long-press starts marking, and Slett deletes
@@ -138,8 +157,9 @@ class ExportFlowTest {
     }
 
     /** Logged in as user 1, and stores each sighting as sent, under ids 1, 2, ... Takes a moment per
-     *  sighting like the real site, so the screen draws the progress bar. */
-    private class FakeArtsobs(real: Platform) : Platform by real {
+     *  sighting like the real site, so the screen draws the progress bar. Goes offline after
+     *  [offlineAfter] sightings. */
+    private class FakeArtsobs(real: Platform, private val offlineAfter: Int = Int.MAX_VALUE) : Platform by real {
         private var lastId = 0L
 
         override suspend fun siteCookie() = "session"
@@ -149,6 +169,7 @@ class ExportFlowTest {
 
         override suspend fun httpPostJson(url: String, headers: Map<String, String>, body: String, timeoutMs: Int): HttpResult {
             delay(300)
+            if (lastId >= offlineAfter) return NoAnswer(offline = true)
             val sent = JSONObject(body)
             val site = sent.optJSONObject("newSiteInfo")?.let {
                 JSONObject().put("name", it.getString("siteName")).put("accuracy", it.getInt("accuracy"))

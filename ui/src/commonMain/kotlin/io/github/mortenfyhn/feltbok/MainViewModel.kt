@@ -1096,7 +1096,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     fun exportSelected() { exportScope = selected.toList(); openExportScreen() }
     private fun openExportScreen() {
         // A new visit, unless an upload from the last one still runs.
-        if (upload !is UploadState.Running) { upload = UploadState.Idle; sentThisVisit.clear() }
+        if (upload !is UploadState.Running) { upload = UploadState.Idle; sentThisVisit.clear(); skippedThisVisit.clear() }
         // The export screen marks its own notes to fix; the list gets its marks back on leaving.
         listMarks = selected.toList()
         clearSelection()
@@ -1107,6 +1107,10 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     /** The notes (by id) sent during this visit to the export screen, so a retry or "Eksporter
      *  resten" doesn't send them twice. Forgotten on leaving: the next export sends what it's asked to. */
     val sentThisVisit = mutableStateListOf<Long>()
+
+    /** The notes with errors that "Eksporter resten" left out on this visit, so the export screen
+     *  stops listing them; a note the site rejects while sending is still listed. */
+    val skippedThisVisit = mutableStateListOf<Long>()
     private fun exportLeft(): List<Note> = exportNotes().filter { it.id !in sentThisVisit }
 
     /** The export screen offers "Logg inn" instead of exporting: no login, or the site refused it. */
@@ -1186,6 +1190,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         val left = exportLeft()
         val todo = left.filter { it.id !in skipped }.sortedBy { it.time }
         upload = UploadState.Running(exportNotes().size - left.size, skipped.size)
+        skippedThisVisit += skipped.keys.filter { it !in skippedThisVisit }
         viewModelScope.launch {
             val r = uploadNotes(platform, todo, taxonIds, coObsUsers.toMap()) { n, sightingId ->
                 sentThisVisit += n.id

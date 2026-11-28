@@ -95,18 +95,22 @@ class ExportVisitTest {
         assertEquals(listOf(2L, 3L), vm.notes.map { it.id }.sorted())
     }
 
+    // The screen hides the notes "Eksporter resten" left out, but not one the site rejects.
     @Test
-    fun exportingTheRestSkipsTheNotesToFixAndKeepsThemListed() {
+    fun exportingTheRestSkipsTheNotesToFixButNotOneTheSiteRejects() {
         vm.notes[1] = vm.notes[1].copy(sex = "I par") // an odd count "I par"
         vm.openExport()
         export()
         assertEquals(setOf(2L), vm.exportProblems().keys)
         assertTrue(p.posts.isEmpty())
 
+        val accept = p.postAnswer
+        p.postAnswer = { body -> if (p.posts.size == 2) HttpResponse(400, """{"detail":"Invalid arguments: Nope"}""") else accept(body) }
         export()
         assertEquals(2, p.posts.size)
-        assertEquals(listOf(1L, 3L), sent())
-        assertEquals(setOf(2L), vm.exportProblems().keys)
+        assertEquals(listOf(1L), sent())
+        assertEquals(setOf(2L, 3L), vm.exportProblems().keys)
+        assertEquals(listOf(2L), vm.skippedThisVisit.toList())
     }
 
     @Test
