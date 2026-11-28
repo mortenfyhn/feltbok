@@ -8,12 +8,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1174,5 +1176,67 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
 
     private fun persist() {
         saveNotes(storage, notes)
+    }
+
+    // ---- the draft file (#201) ----
+    // Android may kill the app in the background, as while you take a photo, and the draft lives
+    // only here. So keep it in a file, and reopen the editor with it at the next launch. Last in the
+    // class, so every property it touches is set up first.
+    init {
+        loadDraft(storage)?.let(::restoreDraft)
+        viewModelScope.launch {
+            snapshotFlow { openDraft() }.collectLatest { d ->
+                if (d != null) delay(500)   // write once typing pauses; a closed editor clears it at once
+                saveDraft(storage, d)
+            }
+        }
+    }
+
+    /** The editor's draft, or null when the editor isn't open. */
+    private fun openDraft(): Draft? {
+        if (screen !in DRAFT_SCREENS || editingParty || pickingCurrent || loginForExport) return null
+        val kind = when {
+            batchEditing -> DraftKind.Batch(selected.toList())
+            editingId != null -> DraftKind.Edit(editingId ?: return null)
+            dSpecies.isNotEmpty() -> DraftKind.New(fromCopy)
+            else -> return null   // a new observation before its species is picked
+        }
+        val loc = dLoc
+        val note = Note(
+            id = 0, time = dTime, endTime = dEndTime, timeUnknown = dTimeUnknown,
+            species = dSpecies, latin = dLatin, count = dCount, age = dAge, activity = dAct, sex = dSex,
+            publicComment = dPub, privateComment = dPriv,
+            locName = loc?.lokalitet ?: "", locFull = "", lat = loc?.lat ?: 0.0, lon = loc?.lon ?: 0.0,
+            newLoc = loc?.newLoc == true, locRadius = if (loc?.newLoc == true) loc.radius.toInt() else 0,
+            uncertain = dUncertain, coObservers = dCoObs.toList(), kommune = loc?.kommune ?: "",
+            locId = loc?.id ?: "", hideUntil = dHideUntil,
+        )
+        return Draft(kind, note, hasLoc = loc != null)
+    }
+
+    private fun restoreDraft(d: Draft) {
+        when (val k = d.kind) {
+            is DraftKind.New -> { resetDraft(); fromCopy = k.fromCopy }
+            is DraftKind.Edit -> editNote(notes.firstOrNull { it.id == k.id } ?: return)
+            is DraftKind.Batch -> {
+                if (k.ids.size < 2 || k.ids.any { id -> notes.none { it.id == id } }) return
+                selected.addAll(k.ids)
+                startBatchEdit()   // seeds the baseline the save diffs against
+            }
+        }
+        val n = d.note
+        dSpecies = n.species; dLatin = n.latin; dCount = n.count
+        dAge = n.age; dAct = n.activity; dSex = n.sex
+        dPub = n.publicComment; dPriv = n.privateComment
+        dTime = n.time; dEndTime = n.endTime; dTimeUnknown = n.timeUnknown; dUncertain = n.uncertain
+        dCoObs.clear(); dCoObs.addAll(n.coObservers)
+        dHideUntil = n.hideUntil
+        dLoc = d.locality()
+        screen = Screen.DETAIL
+    }
+
+    private companion object {
+        // The editor and the screens it opens.
+        val DRAFT_SCREENS = setOf(Screen.SEARCH, Screen.DETAIL, Screen.LOCALITY, Screen.COOBS, Screen.SYNC)
     }
 }

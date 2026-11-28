@@ -30,11 +30,12 @@ class DamagedFilesTest {
         val loc = Locality("123", string(), "", string(), 63.4, 10.4, 0, 50.0, listOf(doubleArrayOf(63.4, 10.4), doubleArrayOf(63.5, 10.4)), public = false, mine = true)
         saveMyLocalities(s, listOf(loc))
         appendLiveLocalities(s, VERSION, listOf(loc.copy(id = "456", public = true, mine = false)))
+        saveDraft(s, Draft(DraftKind.Batch(listOf(1, 2)), note(), hasLoc = true))
     }
 
     private fun loadAll(s: Storage) = listOf(
         loadNotes(s), loadArchive(s), loadUses(s), loadActUses(s), loadCoObsUses(s), loadCoObsUsers(s),
-        loadParty(s), loadLangPrefs(s, LangPrefs(Lang.NORSK, Lang.LATIN)), loadLocalities(s, VERSION),
+        loadParty(s), loadLangPrefs(s, LangPrefs(Lang.NORSK, Lang.LATIN)), loadLocalities(s, VERSION), loadDraft(s),
     )
 
     @Test

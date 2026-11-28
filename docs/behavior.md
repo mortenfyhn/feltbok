@@ -135,6 +135,10 @@ same longer timeout as a batch edit — the old values are gone otherwise.
 **Lagre** is greyed out on an edit or batch edit until a field changes. The Slett/Lagre bar is
 hidden while the keyboard is open, so it doesn't sit on top of the keys.
 
+An open observation, edit or batch edit is kept in a file while you work on it. If the phone
+stops the app, say while you take a photo, the app opens the editor with it the next time, however
+long after. Lagre, ✕ and Back clear it.
+
 While you scroll, a thin indicator along the right edge shows where you are in the
 list (it fades away at rest) — with a long history the day headers alone give no
 sense of position. The papirkurv list has it too.

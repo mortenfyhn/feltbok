@@ -28,6 +28,13 @@ class RandomNotesTest {
     }
 
     @Test
+    fun draftKeepsEveryField() = forSeeds {
+        val kind = oneOf(DraftKind.New(r.nextBoolean()), DraftKind.Edit(r.nextLong()), DraftKind.Batch(notes().map { it.id }))
+        val draft = Draft(kind, note(), r.nextBoolean())
+        assertEquals(draft, parseDraft(viaFile(draftJson(draft))))
+    }
+
+    @Test
     fun uploadBodyCarriesTheNote() = forSeeds {
         val n = note()
         val _ = uploadProblem(n, now = r.nextLong(0, 4_102_444_800_000), zone = TimeZone.UTC) // must not throw
