@@ -64,6 +64,7 @@ fun App(vm: MainViewModel, screens: @Composable (LazyListState) -> Unit = { Scre
             // System back navigates within the app instead of exiting (except on the list).
             BackHandler(enabled = vm.showExport || vm.screen != Screen.LIST) {
                 when {
+                    vm.showExport && vm.textExport -> vm.closeTextExport()
                     vm.showExport -> vm.closeExport()
                     vm.screen == Screen.SYNC -> vm.closeSync()
                     vm.screen == Screen.COOBS -> vm.closeCoObs()
@@ -120,5 +121,5 @@ fun Screens(vm: MainViewModel, listState: LazyListState) {
         Screen.SETTINGS -> SettingsScreen(vm)
         Screen.ARCHIVE -> ArchiveScreen(vm)
     }
-    if (vm.showExport) ExportScreen(vm)
+    if (vm.showExport) { if (vm.textExport) TextExportScreen(vm) else ExportScreen(vm) }
 }

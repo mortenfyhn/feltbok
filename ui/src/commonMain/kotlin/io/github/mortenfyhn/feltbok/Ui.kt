@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,6 +114,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -2064,6 +2066,124 @@ private fun LazyListScope.problemNotes(
     }
 }
 
+/** "eller" over an outlined "Eksporter som tekst": the export without a login in the app. */
+@Composable
+private fun TextExportChoice(vm: MainViewModel, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(Strings.Export.or, fontSize = 14.sp, color = cs.onSurfaceVariant)
+        OutlinedButton(
+            onClick = { vm.openTextExport() }, Modifier.padding(top = 4.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.primary),
+        ) { Text(Strings.Export.text) }
+    }
+}
+
+/** One numbered step: a circled number on the left, title + body on the right. */
+@Composable
+private fun Step(n: Int, title: String, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Box(
+            Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$n", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            content()
+        }
+    }
+}
+
+/**
+ * The text export: copy the notes as text and paste them into the site's import page. Needs no login
+ * in the app and checks nothing: the site reports any problems in «Kontroller funn». Copy, open and
+ * paste are numbered steps, since field testing showed people reaching for the share sheet. Shown
+ * over the list, like [ExportScreen].
+ */
+@Composable
+fun TextExportScreen(vm: MainViewModel) {
+    val cs = MaterialTheme.colorScheme
+    val clip = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val platform = rememberPlatformUi()
+    val exported = vm.exportNotes()
+    val isSelection = vm.exportIsSelection()
+    // remember'd: with a big batch the text runs to hundreds of KB, so don't rebuild it on every
+    // recomposition.
+    val text = remember(exported) { exportTsv(exported) }
+    // The preview shows only the first rows: laying out the FULL string is what made this screen
+    // slow to open on a big batch. The copy button copies everything.
+    val preview = remember(text) { text.lineSequence().take(20).joinToString("\n") }
+    var copied by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val clear = { vm.clearTextExported(); vm.closeExport() }
+
+    Column(Modifier.fillMaxSize().background(cs.background).bottomInsetPadding()) {
+        ScreenHeader(Strings.Export.text, onCancel = { vm.closeTextExport() })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Step(1, Strings.Export.step1) {
+                // Unwrapped, so each line reads as one row of the paste.
+                Text(
+                    preview,
+                    Modifier.padding(top = 6.dp).fillMaxWidth().height(120.dp)
+                        .border(1.dp, cs.outline, MaterialTheme.shapes.extraSmall)
+                        .verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    fontSize = 11.sp, lineHeight = 14.sp, softWrap = false,
+                )
+                Button(
+                    // Setting the clipboard is suspending since Compose 1.9.
+                    onClick = { scope.launch { clip.setClipEntry(plainTextClip(text)) }; copied = true },
+                    modifier = Modifier.padding(top = 6.dp),
+                ) { Text(if (copied) Strings.Export.copied else Strings.Export.copy) }
+            }
+            Step(2, Strings.Export.step2) {
+                Button(onClick = { platform.openUrl(Country.importUrl) }, Modifier.padding(top = 6.dp)) { Text(Strings.Export.open) }
+            }
+            Step(3, Strings.Export.step3) {
+                Text(
+                    buildAnnotatedString {
+                        append(Strings.Export.pasteBody)
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(Strings.Export.pasteEmphasis) }
+                    },
+                    Modifier.padding(top = 4.dp), fontSize = 13.sp, color = cs.onSurfaceVariant,
+                )
+            }
+            Step(4, Strings.Export.step4) {
+                Text(Strings.Export.step4Body, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
+            }
+            Step(5, Strings.Export.step5) {
+                Text(Strings.Export.step5Body, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
+                Text(
+                    if (isSelection) Strings.Export.clearSelected(exported.size) else Strings.Export.clearAll(exported.size),
+                    // A single note deletes straight through (the undo snackbar catches a mistap);
+                    // more than one asks first, same rule as the list's Slett (#157).
+                    Modifier.clickable { if (exported.size > 1) confirmClear = true else clear() }.padding(top = 10.dp),
+                    color = cs.error, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(if (isSelection) Strings.Export.clearSelectedTitle(exported.size) else Strings.Export.clearTitle) },
+            text = { Text(Strings.Export.clearBody) },
+            confirmButton = {
+                Button(
+                    onClick = { confirmClear = false; clear() },
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.error),
+                ) { Text(Strings.Export.clearConfirm) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(Strings.cancel) } },
+        )
+    }
+}
+
 /** Full-page upload: sends the notes to Artsobservasjoner's review page, lists any that need fixing
  *  first, and offers to delete the sent ones from the app. Shown as an overlay over the list (via showExport), so it needs its own opaque background. */
 @Composable
@@ -2087,6 +2207,7 @@ fun ExportScreen(vm: MainViewModel) {
     // Those left out on purpose by "Eksporter resten" are hidden, as with a selection.
     val shown = problems.filterKeys { it !in vm.skippedThisVisit }
 
+    val needsLogin = vm.exportNeedsLogin && !running
     val selecting = vm.selectionMode
     val haptic = LocalHapticFeedback.current
     // System Back leaves marking first (like the list), then the screen.
@@ -2114,9 +2235,12 @@ fun ExportScreen(vm: MainViewModel) {
                     if (isSelection) Strings.Upload.infoMarked else Strings.Upload.info + " " + Strings.Upload.subsetHint,
                     side.padding(top = 12.dp), fontSize = 14.sp, color = cs.onSurfaceVariant,
                 )
-                if (vm.exportNeedsLogin && !running) {
-                    Text(Strings.Upload.logInFirst, side.padding(top = 12.dp))
-                    Button(onClick = { vm.logInForExport() }, side.padding(top = 8.dp)) { Text(Strings.Upload.logIn) }
+                if (needsLogin) {
+                    val c = side.align(Alignment.CenterHorizontally)
+                    Text(Strings.Upload.logInFirst, c.padding(top = 12.dp), textAlign = TextAlign.Center)
+                    Button(onClick = { vm.logInForExport() }, c.padding(top = 8.dp)) { Text(Strings.Upload.logIn) }
+                    // The way without a login in the app.
+                    TextExportChoice(vm, c.padding(top = 8.dp))
                 } else {
                     // While it runs, the label it had when tapped.
                     val sentBefore = (state as? UploadState.Running)?.sentBefore ?: sent
@@ -2184,6 +2308,8 @@ fun ExportScreen(vm: MainViewModel) {
             } }
             problemNotes(vm, groups, shown, ds) { vm.fixForUpload(it) }
         }
+        // Logged in, the same choice as without a login, at the bottom.
+        if (!needsLogin) TextExportChoice(vm, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
     }
     if (confirmClear) {
         AlertDialog(

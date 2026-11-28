@@ -413,6 +413,8 @@ scopes the whole screen to the marked notes.
 Exporting needs a login. When the screen opens it checks the stored login with the site; without
 one, or when the site refuses it, a "Logg inn" button stands in for the export button, and logging
 in returns to the screen. Offline the export button stays on, and the export says what's wrong.
+Under "Logg inn", after "eller", an outlined "Eksporter som tekst" opens the text export; logged in,
+the same "eller" and button sit at the bottom of the screen. So the app works without a login in it.
 
 Every note is checked before anything is sent: first in the app (a
 locality that still exists, known age, sex and activity, an even count for "I par", no date in the
@@ -447,6 +449,15 @@ users prefer) is always there, also before exporting. Once some notes are sent o
 sit above any notes with errors, so a long list doesn't push them down.
 Deleting follows the list's `Slett` rule: more than one asks first, a single one goes straight away, both undoable, and
 the notes land in the papirkurv.
+
+### Eksporter som tekst
+
+The text export, the app's only export before the direct one. Five numbered steps: copy the notes
+as text (a preview shows the first rows), open the site's import page, paste and tap Importer,
+check «Kontroller funn», and delete in the app. It checks nothing: every note goes as it is, also
+with a species typed in, and the site reports any problems in «Kontroller funn». So "Slett alle
+observasjoner (49)" deletes every note in the export, with the list's `Slett` rule. `‹ Tilbake`
+returns to the export screen. Each visit to the export opens the direct export, not the text one.
 
 ## Papirkurv
 

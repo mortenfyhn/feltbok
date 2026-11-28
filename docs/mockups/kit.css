@@ -20,7 +20,6 @@
   --badge-grey: #B0B5B8;
   --trash: #8E6340;            /* TrashTheme primary (papirkurv) */
   --trash-container: #F2DECF;
-  --tap: #E08A00;              /* mockup-only: marks what the user taps in a flow */
 }
 
 /* ---------- Page and flow layout (mockup chrome, not app UI) ---------- */
@@ -33,7 +32,10 @@ h2 { font-size: 16px; margin: 32px 0 4px; }
 .screens figcaption, .step-cap { font-size: 13px; color: #555; margin-bottom: 6px; max-width: 360px; }
 .flow { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; }
 .flow .arrow { align-self: center; color: #888; font-size: 20px; }
-.tap { outline: 2px dashed var(--tap); outline-offset: -2px; }
+/* A hand on what the user taps, so the element's own look (outline or not) still shows. */
+.tap { position: relative; }
+.tap::after { content: "👆"; position: absolute; left: 50%; top: 55%; font-size: 26px; line-height: 1; letter-spacing: 0;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); pointer-events: none; z-index: 5; }
 
 /* ---------- Phone frame ---------- */
 /* 360 x 760 dp: a small phone, the same size as the emulator (just emu), so mockups compare 1:1

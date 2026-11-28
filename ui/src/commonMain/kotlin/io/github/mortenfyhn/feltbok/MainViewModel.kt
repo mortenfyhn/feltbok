@@ -1100,6 +1100,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         // The export screen marks its own notes to fix; the list gets its marks back on leaving.
         listMarks = selected.toList()
         clearSelection()
+        textExport = false
         showExport = true
         checkExportLogin()
     }
@@ -1117,6 +1118,13 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     var exportNeedsLogin by mutableStateOf(false); private set
     private fun checkExportLogin() { viewModelScope.launch { exportNeedsLogin = loginRefused(platform) } }
     private var listMarks: List<Long> = emptyList()
+
+    /** The text export (copy, paste into the site's import page): no login in the app, and no checks,
+     *  so the site reports any problems. Back returns to the export screen. */
+    var textExport by mutableStateOf(false); private set
+    fun openTextExport() { textExport = true }
+    fun closeTextExport() { textExport = false }
+
     fun closeExport() {
         showExport = false
         setSelection(listMarks.filter { id -> notes.any { it.id == id } })
@@ -1226,6 +1234,13 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     fun clearExported() {
         archive(exportNotes().filter { it.id in sentThisVisit })
         clearSelection()  // the exported notes are gone; leave selection mode too
+    }
+
+    /** Delete every note in the text export: all of them reach «Kontroller funn», and any problems
+     *  are fixed there. Undoable like [clearExported]. */
+    fun clearTextExported() {
+        archive(exportNotes())
+        clearSelection()
     }
 
     private fun persist() {

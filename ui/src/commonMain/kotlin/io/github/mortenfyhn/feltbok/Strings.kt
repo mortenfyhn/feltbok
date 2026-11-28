@@ -174,6 +174,34 @@ object Strings {
 
     object Export {
         const val title = "Eksporter"
+
+        // The text export: copy, then paste into the site's import page.
+        const val text = "Eksporter som tekst"
+        const val or = "eller"
+        const val step1 = "Kopier observasjoner"
+        const val copy = "Kopier"
+        const val copied = "Kopiert ✓"
+        const val step2 = "Åpne Artsobservasjoner"
+        const val open = "Åpne"
+        const val step3 = "Lim inn og importer"
+
+        // Ends in <pasteEmphasis, semibold>, the label of the site's button.
+        const val pasteBody = "Lim inn observasjonene og trykk "
+        const val pasteEmphasis = "Importer"
+
+        const val step4 = "Kontroller funn"
+        const val step4Body = "Sjekk at observasjonene vises i Artsobservasjoner"
+        const val step5 = "Slett i appen"
+        const val step5Body = "Når alt er på plass, kan du slette observasjonene i appen"
+        fun clearAll(n: Int) = "Slett alle observasjoner ($n)"
+        const val clearTitle = "Slett alle observasjoner?"
+
+        // Shown instead when the export covered only marked notes (#120): names the count so it's
+        // clear the rest of the list is untouched.
+        fun clearSelected(n: Int) = "Slett $n ${if (n == 1) "observasjon" else "observasjoner"}"
+        fun clearSelectedTitle(n: Int) = "Slett de $n eksporterte observasjonene?"
+        const val clearBody = "Sørg for alt er på plass i Artsobservasjoner!"
+        const val clearConfirm = "Slett"
     }
     object Upload {
         const val info = "Eksporter alle observasjonene i lista til «Kontroller funn» på Artsobservasjoner."

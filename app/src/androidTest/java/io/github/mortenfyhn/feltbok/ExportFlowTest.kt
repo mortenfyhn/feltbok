@@ -3,6 +3,7 @@ package io.github.mortenfyhn.feltbok
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -154,6 +155,48 @@ class ExportFlowTest {
         rule.onNodeWithText(Strings.Notes.deleted(1)).assertIsDisplayed()
         rule.onNodeWithText(Strings.Upload.blocked(1)).assertIsDisplayed()
         rule.onNodeWithText(Strings.Upload.rest(1)).assertIsDisplayed()
+    }
+
+    /** Without a login in the app, the export screen offers the text export: it copies the notes as
+     *  text, and Tilbake returns to the export screen. */
+    @Test
+    fun withoutALoginTheTextExportCopiesTheNotes() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = MainViewModel(object : Platform by AndroidPlatform(app) { override suspend fun siteCookie(): String? = null })
+        rule.setContent { App(vm) }
+        rule.runOnUiThread { vm.seedNote("kjøttmeis") }
+
+        rule.onNodeWithText(Strings.Notes.export).performClick()
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(Strings.Export.text).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(Strings.Export.text).performClick()
+        // The text field, not the list row under the overlay: only it has the header row.
+        rule.onNode(hasText("Artsnavn", substring = true) and hasText("kjøttmeis", substring = true)).assertIsDisplayed()
+        rule.onNodeWithText(Strings.Export.copy).performClick()
+        rule.onNodeWithText(Strings.Export.copied).assertIsDisplayed()
+
+        rule.onNodeWithText("‹ ${Strings.back}").performClick()
+        rule.onNodeWithText(Strings.Upload.logIn).assertIsDisplayed()
+    }
+
+    /** Every note in the text export reaches «Kontroller funn», also one with errors, so Slett takes
+     *  them all, with an undo. */
+    @Test
+    fun clearingTheTextExportDeletesEveryNote() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = MainViewModel(FakeArtsobs(AndroidPlatform(app)))
+        rule.setContent { App(vm) }
+        rule.runOnUiThread {
+            vm.seedNote("kjøttmeis"); vm.seedNote("blåmeis")
+            vm.notes[0] = vm.notes[0].copy(sex = "I par", count = 1)
+        }
+
+        rule.onNodeWithText(Strings.Notes.export).performClick()
+        rule.onNodeWithText(Strings.Export.text).performClick()
+        rule.onNodeWithText(Strings.Export.clearAll(2)).performScrollTo().performClick()
+        rule.onNodeWithText(Strings.Export.clearConfirm).performClick()
+
+        rule.onNodeWithText(Strings.Notes.deleted(2)).assertIsDisplayed()
+        assertEquals(0, vm.notes.size)
     }
 
     /** Logged in as user 1, and stores each sighting as sent, under ids 1, 2, ... Takes a moment per
