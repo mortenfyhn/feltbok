@@ -150,6 +150,20 @@ class ExportVisitTest {
         assertEquals(setOf(1L), vm.exportProblems().keys)
     }
 
+    // Regression: leaving the editor re-ran only the app's own checks, so a problem only the site
+    // finds (here a typed species it doesn't know) dropped off the list until the next export.
+    @Test
+    fun leavingTheEditorUnchangedKeepsAProblemOnlyTheSiteFinds() {
+        vm.notes[0] = vm.notes[0].copy(species = "fantasifugl", latin = "")
+        vm.openExport()
+        export()
+        assertEquals(setOf(1L), vm.exportProblems().keys)
+        vm.fixForUpload(vm.notes[0])
+        vm.cancel()
+        assertTrue(vm.showExport)
+        assertEquals(setOf(1L), vm.exportProblems().keys)
+    }
+
     @Test
     fun deletingMarkedNotesTakesThemOffTheListToFix() {
         vm.notes[0] = vm.notes[0].copy(sex = "I par")

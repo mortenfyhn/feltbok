@@ -1135,26 +1135,28 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     var upload by mutableStateOf<UploadState>(UploadState.Idle); private set
     private val taxonIds by lazy { loadTaxonIds(storage) }
 
-    private var fixingForUpload: Set<Long>? = null // the notes opened from the upload screen's problem list
+    // The notes opened from the upload screen's problem list, as they were when opened.
+    private var fixingForUpload: Map<Long, Note>? = null
 
     /** Open [n] in the editor from the upload screen's problem list. Leaving the editor returns there. */
     fun fixForUpload(n: Note) {
-        fixingForUpload = setOf(n.id)
+        fixingForUpload = mapOf(n.id to n)
         showExport = false
         editNote(n)
     }
 
     /** Edit the notes marked in the upload screen's problem list, all at once. Leaving returns there. */
     fun fixMarkedForUpload() {
-        fixingForUpload = selected.toSet()
+        fixingForUpload = notes.filter { it.id in selected }.associateBy { it.id }
         showExport = false
         startBatchEdit()
     }
 
-    private fun returnToUpload(ids: Set<Long>) {
+    private fun returnToUpload(before: Map<Long, Note>) {
         fixingForUpload = null
         showExport = true
-        ids.forEach(::recheckProblem)
+        // Only the changed ones: a check only the site runs would let an unchanged note through.
+        before.forEach { (id, n) -> if (notes.firstOrNull { it.id == id } != n) recheckProblem(id) }
     }
 
     // A note leaves the problem list once it passes the local checks (the next upload checks the
