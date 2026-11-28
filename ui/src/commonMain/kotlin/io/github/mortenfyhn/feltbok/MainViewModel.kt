@@ -1202,7 +1202,8 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         upload = UploadState.Running(exportNotes().size - left.size, skipped.size)
         skippedThisVisit += skipped.keys.filter { it !in skippedThisVisit }
         viewModelScope.launch {
-            val r = uploadNotes(platform, todo, taxonIds, coObsUsers.toMap()) { n, sightingId ->
+            val onSending = { upload = (upload as? UploadState.Running)?.copy(sending = true) ?: upload }
+            val r = uploadNotes(platform, todo, taxonIds, coObsUsers.toMap(), onSending) { n, sightingId ->
                 sentThisVisit += n.id
                 val i = notes.indexOfFirst { it.id == n.id }
                 if (i >= 0) { notes[i] = notes[i].copy(sightingId = sightingId); persist() }

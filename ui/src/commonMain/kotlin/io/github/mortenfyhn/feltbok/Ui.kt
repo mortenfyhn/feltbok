@@ -2196,6 +2196,7 @@ fun ExportScreen(vm: MainViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     val state = vm.upload
     val running = state is UploadState.Running
+    val checking = (state as? UploadState.Running)?.sending == false
     val result = (state as? UploadState.Finished)?.result
     val sent = exported.count { it.id in vm.sentThisVisit }
     val problems = vm.exportProblems()
@@ -2263,7 +2264,10 @@ fun ExportScreen(vm: MainViewModel) {
                         )
                     }
                 }
-                if (state != UploadState.Idle) {
+                // While it checks the notes, a bar without a count: one at 0 looks stuck.
+                if (checking) {
+                    LinearProgressIndicator(side.fillMaxWidth().padding(top = 16.dp).height(6.dp), gapSize = 0.dp)
+                } else if (running || result is UploadResult.Done) {
                     // How many of the notes are sent; it stays where an export stopped.
                     // The bar reads its value later, when it draws: give it this value, not the view model's.
                     val fraction = sent / total.coerceAtLeast(1).toFloat()

@@ -150,6 +150,19 @@ class ExportVisitTest {
         assertEquals(setOf(1L), vm.exportProblems().keys)
     }
 
+    // The bar counts only once sending starts: at 0 while the site checks the notes, it looked stuck.
+    @Test
+    fun theUploadIsSendingOnlyPastTheChecks() {
+        val seen = mutableListOf<UploadState>()
+        val session = p.answers.getValue("/bff/user")
+        p.answers["/bff/user"] = { (vm.upload as? UploadState.Running)?.let { r -> seen += r }; session(it) }
+        val post = p.postAnswer
+        p.postAnswer = { seen += vm.upload; post(it) }
+        vm.openExport()
+        export()
+        assertEquals(listOf(false, true, true, true), seen.map { (it as UploadState.Running).sending })
+    }
+
     // Regression: leaving the editor re-ran only the app's own checks, so a problem only the site
     // finds (here a typed species it doesn't know) dropped off the list until the next export.
     @Test

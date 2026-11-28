@@ -102,8 +102,8 @@ sealed interface UploadState {
     data object Idle : UploadState
 
     /** [sentBefore]: how many of the export's notes were sent when it started, and [skipped]: how many
-     *  it left out as needing a fix, so the button keeps its label. */
-    data class Running(val sentBefore: Int, val skipped: Int) : UploadState
+     *  it left out as needing a fix, so the button keeps its label. [sending]: past the checks. */
+    data class Running(val sentBefore: Int, val skipped: Int, val sending: Boolean = false) : UploadState
     data class Finished(val result: UploadResult) : UploadState
 }
 
@@ -123,6 +123,7 @@ suspend fun uploadNotes(
     notes: List<Note>,
     taxonIds: Map<String, Long>,
     users: Map<String, AoUser>,
+    onSending: () -> Unit = {},
     onSent: (Note, Long) -> Unit,
 ): UploadResult {
     val cookie = platform.siteCookie() ?: return UploadResult.NotStarted(Interruption.LoggedOut)
@@ -181,6 +182,7 @@ suspend fun uploadNotes(
         }
     }
     if (problems.isNotEmpty()) return UploadResult.Blocked(problems)
+    onSending()
 
     val failed = LinkedHashMap<Long, String>()
     var sent = 0

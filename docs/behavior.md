@@ -431,6 +431,8 @@ The export screen keeps its own marks: the list's marks are back when you leave 
 
 While it sends, a bar and "12 av 27 eksportert" show how far it got, and the greyed button keeps
 the label it was tapped with. The bar counts only the notes it sends, not those with errors. It
+counts only once sending starts. While the notes are checked, a moving bar without a count shows
+instead, and nothing shows when the check finds errors or the export can't start. It
 stays where an export stopped (at 0 when nothing was sent):
 - A lost connection or login stops it, with the reason under the bar, and the button becomes
   "Eksporter resten (15)".

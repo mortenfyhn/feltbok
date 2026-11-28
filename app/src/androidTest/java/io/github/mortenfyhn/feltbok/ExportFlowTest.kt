@@ -147,6 +147,8 @@ class ExportFlowTest {
         rule.onNodeWithText(Strings.Notes.export).performClick()
         rule.onNodeWithText(Strings.Upload.button(3, all = true)).performClick()
         rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(Strings.Upload.blocked(2)).fetchSemanticsNodes().isNotEmpty() }
+        // Nothing was sent, so no progress bar that looks stuck.
+        rule.onNodeWithText(Strings.Upload.exportedOf(0, 1)).assertDoesNotExist()
         // The list under the export screen shows the same notes and marks; the export screen's come last.
         rule.onAllNodesWithText(vm.notes[0].species, substring = true).onLast().performTouchInput { longClick() }
         rule.onAllNodesWithText(Strings.Notes.selected(1)).onLast().assertIsDisplayed()
