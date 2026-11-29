@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -112,6 +114,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -479,7 +482,7 @@ private fun FeedbackDialog(onDismiss: () -> Unit) {
  *  transforming (Material's selection app-bar) rather than a new row - and can't shift the list.
  *  Export stays top-right, roughly where the whole-list export button sits; Endre/Slett sit before it. */
 @Composable
-private fun SelectionBar(vm: MainViewModel, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+private fun SelectionBar(vm: MainViewModel, onEdit: () -> Unit, modifier: Modifier = Modifier, export: Boolean = true) {
     // Deleting several notes at once is surprising, so confirm it (#156). A single mark deletes
     // straight away - the undo snackbar is enough of a safety net there.
     var confirmDelete by remember { mutableStateOf(false) }
@@ -505,13 +508,16 @@ private fun SelectionBar(vm: MainViewModel, onEdit: () -> Unit, modifier: Modifi
             modifier = Modifier.clip(RoundedCornerShape(8.dp))
                 .clickable { if (vm.selected.size > 1) confirmDelete = true else vm.deleteSelected() }
                 .padding(horizontal = 10.dp, vertical = 8.dp))
-        Spacer(Modifier.width(2.dp))
-        Box(
-            Modifier.clip(RoundedCornerShape(8.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                .clickable { vm.exportSelected() }.padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Text(Strings.Notes.export, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+        // Not on the export screen, which is the export.
+        if (export) {
+            Spacer(Modifier.width(2.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                    .clickable { vm.exportSelected() }.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(Strings.Notes.export, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            }
         }
     } }
     if (confirmDelete) {
@@ -764,16 +770,6 @@ private val GroupIcon = ImageVector.Builder("Group", 24.dp, 24.dp, 24f, 24f).add
     fill = SolidColor(Color.Black),
 ).build()
 
-// Material Symbols' "upload" (an arrow out of a tray), inlined like GroupIcon. Its paths use the
-// 0..960 grid with y running from -960, hence the shift.
-private val UploadIcon = ImageVector.Builder("Upload", 24.dp, 24.dp, 960f, 960f).addGroup(translationY = 960f).addPath(
-    addPathNodes(
-        "M440,-320v-326L336,-542l-56,-58 200,-200 200,200 -56,58 -104,-104v326h-80Z" +
-            "M240,-160q-33,0 -56.5,-23.5T160,-240v-120h80v120h480v-120h80v120q0,33 -23.5,56.5T720,-160H240Z",
-    ),
-    fill = SolidColor(Color.Black),
-).clearGroup().build()
-
 /** Append [text] bolding only the ♂/♀ glyphs (with their trailing VS15), so a "(♀)" form keeps its
  *  parens at regular weight — bold parens would dwarf the thin symbol, which barely thickens itself. */
 private fun AnnotatedString.Builder.appendBoldSymbols(text: String) {
@@ -895,13 +891,7 @@ private fun NoteRow(
                     Text(n.locName, color = cs.onSurface, fontSize = 13.sp, textAlign = TextAlign.End,   // [2] locality
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // A no-time obs has no clock to show; a blanked-out clock marks it (the day header carries the date).
-                    Row(verticalAlignment = Alignment.CenterVertically) {   // [3] exported mark + timestamp
-                        if (n.sightingId != null) {
-                            Icon(UploadIcon, Strings.Upload.exported, Modifier.size(14.dp), tint = cs.onSurfaceVariant)
-                            Spacer(Modifier.width(3.dp))
-                        }
-                        Text(if (n.timeUnknown) "--:--" else shortTime(n.time), color = cs.onSurfaceVariant, fontSize = 13.sp)
-                    }
+                    Text(if (n.timeUnknown) "--:--" else shortTime(n.time), color = cs.onSurfaceVariant, fontSize = 13.sp)   // [3] timestamp
                 },
             ) { measurables, constraints ->
                 val w = constraints.maxWidth
@@ -1062,7 +1052,11 @@ fun CoObserverScreen(vm: MainViewModel) {
     // names emptying out at 1-2 letters while the search hasn't begun. Without a search, from 1.
     val minQuery = if (Country.userSearchUrl != null) 3 else 1
     val filtering = query.length >= minQuery
-    val matches = vm.coObserverOptions().filter { !filtering || fold(vm.coObsName(it)).contains(fold(query)) }
+    // A typed-in name from before co-observers had to be users, being linked: its search hits link it.
+    var linking by remember { mutableStateOf<String?>(null) }
+    // While linking, only that name shows above the hits, so a user already in your list shows once.
+    val matches = linking?.let { listOf(it) }
+        ?: vm.coObserverOptions().filter { !filtering || fold(vm.coObsName(it)).contains(fold(query)) }
     // Names marked for deletion; non-empty means delete mode. A separate mode from the switches, so
     // deleting a name can't be mistaken for taking it off this observation (#191). Entered like
     // marking notes: long-press a name, optionally dragging to sweep a range.
@@ -1083,12 +1077,11 @@ fun CoObserverScreen(vm: MainViewModel) {
         searching = filtering && Country.userSearchUrl != null
         if (searching) { delay(400); aoHits = vm.searchUsers(query); searching = false }
     }
-    val hits = aoHits.filter { it.alias !in vm.coObserverOptions() }
-    val canAdd = canAddFreeText(query, searching, vm.coObserverOptions().map(vm::coObsName), aoHits)
+    // When linking, the user may be in your list already, under their alias.
+    val hits = if (linking != null) aoHits else aoHits.filter { it.alias !in vm.coObserverOptions() }
 
     // Everything's live on the draft, so there's nothing to cancel: Ferdig, Back and system Back all
-    // just return. Typed text is never added on the way out - that skipped the search (an unlinked
-    // name); free text goes in only via the "Legg til" row.
+    // just return. Only users from the search can be added: the export links co-observers by user.
     fun done() = vm.closeCoObs()
     Column(Modifier.fillMaxSize().bottomInsetPadding()) {
         if (marking) ScreenHeader(
@@ -1110,7 +1103,7 @@ fun CoObserverScreen(vm: MainViewModel) {
             Modifier.fillMaxWidth().background(cs.surface).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicTextField(q, { q = it },
+            BasicTextField(q, { q = it; if (it.isBlank()) linking = null },
                 Modifier.weight(1f).focusRequester(focus)
                     .border(1.dp, cs.outline, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                 singleLine = true,
@@ -1126,7 +1119,7 @@ fun CoObserverScreen(vm: MainViewModel) {
                             inner()
                         }
                         if (q.isNotEmpty()) Text("✕", color = cs.onSurfaceVariant,
-                            modifier = Modifier.clickable { q = ""; focus.requestFocus() }.padding(start = 8.dp))
+                            modifier = Modifier.clickable { q = ""; linking = null; focus.requestFocus() }.padding(start = 8.dp))
                     }
                 })
         }
@@ -1135,27 +1128,37 @@ fun CoObserverScreen(vm: MainViewModel) {
             state = listState, userScrollEnabled = !ds.active,
         ) {
             // Brukeraliases can look odd and people may not know they're public, so show one only
-            // where a namesake from the same place is on screen too.
-            val aliased = needsAlias(matches.mapNotNull { vm.coObsUsers[it] } + hits)
+            // where a namesake from the same place is on screen too, or it's what you typed.
+            val aliased = needsAlias(matches.mapNotNull { vm.coObsUsers[it] } + hits, query)
             items(matches, key = { it }) { name ->
-                CoObsRow(name, vm.coObsUsers[name], on = name in vm.dCoObs, marked = if (marking) name in marked else null,
-                    showAlias = name in aliased) {
+                val unlinked = vm.isUnlinked(name)
+                // An unlinked name can only be switched off, so its switch shows only while it's on.
+                CoObsRow(name, vm.coObsUsers[name], on = (name in vm.dCoObs).takeIf { it || !unlinked },
+                    marked = if (marking) name in marked else null, showAlias = name in aliased, unlinked = unlinked) {
                     // A no-drag long-press leaves a trailing tap; swallow it, as in the notes list.
                     if (ds.suppressTap) ds.suppressTap = false
-                    else if (marking) { if (!marked.remove(name)) marked.add(name) } else vm.toggleCoObs(name)
+                    else if (marking) { if (!marked.remove(name)) marked.add(name) }
+                    // Tapping an unlinked name searches for its user, to link it.
+                    else if (unlinked) { linking = name; q = name } else vm.toggleCoObs(name)
+                }
+            }
+            linking?.let { name ->
+                if (!marking) item(key = "linking") {
+                    Text(Strings.CoObs.linkPrompt(name), color = cs.onSurfaceVariant, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
                 }
             }
             // AO users aren't in your list yet, so no switch: tapping one adds them, and the switch shows
             // up on their row above. Hidden while marking, with the search rows: nothing there can be deleted.
             if (!marking) items(hits, key = { "ao:${it.alias}" }) { u ->
-                CoObsRow(u.name, u, on = null, marked = null, showAlias = u.alias in aliased) { vm.addAoUser(u); q = "" }
+                CoObsRow(u.name, u, on = null, marked = null, showAlias = u.alias in aliased) {
+                    linking?.let { vm.linkCoObs(it, u) } ?: vm.addAoUser(u)
+                    linking = null; q = ""
+                }
             }
             if (searching && !marking) item(key = "searching") {
                 Text(Strings.CoObs.searching, color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
-            }
-            if (canAdd && !marking) item(key = "add") {
-                OptionItem(Strings.CoObs.add(query), selected = false, fullScreen = true) { vm.addCoObs(query); q = "" }
             }
         }
         // Switching everyone off ("I'm alone now") is a rare housekeeping action, not the screen's
@@ -1189,9 +1192,11 @@ private fun coObsDetail(user: AoUser, showAlias: Boolean): AnnotatedString = bui
  *  them. While marking names for deletion ([marked] non-null) the row looks like a marked note: a
  *  leading [SelectCircle], the marked tint, and no switch. */
 @Composable
-private fun CoObsRow(name: String, user: AoUser?, on: Boolean?, marked: Boolean?, showAlias: Boolean, onClick: () -> Unit) {
+private fun CoObsRow(
+    name: String, user: AoUser?, on: Boolean?, marked: Boolean?, showAlias: Boolean, unlinked: Boolean = false, onClick: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    val detail = user?.let { coObsDetail(it, showAlias) }?.takeIf { it.isNotEmpty() }
+    val detail = if (unlinked) AnnotatedString(Strings.CoObs.unlinked) else user?.let { coObsDetail(it, showAlias) }?.takeIf { it.isNotEmpty() }
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick)
             .semantics { if (marked != null) selected = marked else if (on != null) toggleableState = ToggleableState(on) }
@@ -1211,7 +1216,7 @@ private fun CoObsRow(name: String, user: AoUser?, on: Boolean?, marked: Boolean?
             Text(user?.name ?: name, color = cs.onSurface, fontWeight = FontWeight.Medium,
                 lineHeight = if (detail != null) 20.sp else TextUnit.Unspecified,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = cs.onSurfaceVariant, fontSize = 13.sp,
+            if (detail != null) Text(detail, color = if (unlinked) cs.error else cs.onSurfaceVariant, fontSize = 13.sp,
                 lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(12.dp))
@@ -1480,7 +1485,9 @@ fun DetailScreen(vm: MainViewModel) {
     val batch = vm.batchEditing
     // Same precondition for saving and for copying (copy commits the draft first). Batch edit acts on
     // existing notes, so it needs no species or locality.
-    val canSave = batch || (vm.dSpecies.isNotBlank() && (vm.dLoc != null || vm.nearest() != null))
+    // Nor while a value would make the export refuse the note.
+    val oddPair = vm.draftOddPair()
+    val canSave = (batch || (vm.dSpecies.isNotBlank() && (vm.dLoc != null || vm.nearest() != null))) && !oddPair
     // Leaving with unsaved work discards it but offers an undo (#122); an untouched edit just goes
     // back with nothing to undo. A batch edit touches nothing until Lagre, so leaving just returns.
     val leave = {
@@ -1608,7 +1615,7 @@ fun DetailScreen(vm: MainViewModel) {
                     else -> Text(if (vm.locationOff) Strings.Picker.titlePick else Strings.findingPosition, color = cs.onSurfaceVariant)
                 }
             }
-            AntallRow(vm)
+            AntallRow(vm, error = if (oddPair) Strings.Upload.oddPair else null)
             DropdownRow(Strings.Detail.age, vm.dAge, Country.ages, batchHint = if (batch) vm.batchPreview { it.age } else "") { vm.dAge = it }
             DropdownRow(Strings.Detail.sex, vm.dSex, Country.sexes, batchHint = if (batch) vm.batchPreview { it.sex } else "") { vm.dSex = it }
             DropdownRow(Strings.Detail.activity, vm.dAct, vm.activityOptions(), fullScreen = true, batchHint = if (batch) vm.batchPreview { it.activity } else "") { vm.dAct = it }
@@ -1640,14 +1647,6 @@ fun DetailScreen(vm: MainViewModel) {
             // after this date, so a crowd doesn't turn up to search for it. Only the Norwegian
             // template has the column, so the row is absent where the value couldn't be exported.
             if (Country.hideUntilCol != null) HideUntilRow(vm, batch)
-            // Edits don't reach the site, so say the note is there already (see save()).
-            // The same icon as the list's mark, so the two read as one thing.
-            if (vm.editingExported) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(UploadIcon, null, Modifier.size(14.dp), tint = cs.onSurfaceVariant)
-                    Text(Strings.Upload.exported, Modifier.padding(start = 6.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
-                }
-            }
         }
         // Delete and save sit side by side - red left, green right - so the destructive action
         // isn't stacked directly under the thumb's path to Lagre, where it was easy to hit by
@@ -1696,8 +1695,14 @@ private fun HideUntilRow(vm: MainViewModel, batch: Boolean) {
     }
 }
 
+/** Why a field keeps the editor from saving, under its value. */
 @Composable
-private fun AntallRow(vm: MainViewModel) {
+private fun FieldError(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+
+@Composable
+private fun AntallRow(vm: MainViewModel, error: String?) {
+    val invalid = error != null
     val cs = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -1717,7 +1722,7 @@ private fun AntallRow(vm: MainViewModel) {
     ) {
         Text(Strings.Detail.count, color = cs.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Row(
-            Modifier.border(1.dp, cs.outline, RoundedCornerShape(10.dp)),
+            Modifier.border(if (invalid) 2.dp else 1.dp, if (invalid) cs.error else cs.outline, RoundedCornerShape(10.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Stepping past 1 down lands on "unknown"; stepping back up returns to 1.
@@ -1749,13 +1754,14 @@ private fun AntallRow(vm: MainViewModel) {
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                 textStyle = androidx.compose.ui.text.TextStyle(
                     textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp, color = cs.onSurface),
+                    fontSize = 18.sp, color = if (invalid) cs.error else cs.onSurface),
             )
             Box(Modifier.size(44.dp, 40.dp).clickable { set(if (vm.dCount == UNKNOWN_COUNT) 1 else vm.dCount + 1) }, Alignment.Center) {
                 Text("+", fontSize = 22.sp, color = cs.onPrimaryContainer)
             }
         }
     }
+    if (error != null) FieldError(error, Modifier.fillMaxWidth().background(cs.surface).padding(horizontal = 16.dp).padding(bottom = 8.dp))
     HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
 }
 
@@ -1919,14 +1925,16 @@ private fun TimeDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 
     // The platform pickers: imperative dialogs shown on tap. They keep the untouched half of the
     // instant, so a date pick leaves the time alone and vice versa.
-    fun pickDate(ms: Long, onSet: (Long) -> Unit) = platform.pickDate(ms, onSet)
+    // No later than today: the site refuses a sighting dated in the future.
+    fun pickDate(ms: Long, onSet: (Long) -> Unit) = platform.pickDate(ms, onSet, maxMs = nowMs())
     fun pickTime(ms: Long, onSet: (Long) -> Unit) = platform.pickTime(ms, onSet)
 
-    // Keep the range non-inverted: moving the start forward drags the end with it; the end
-    // can't be set before the start. An end that lands in the start's minute is dropped, so it
-    // mirrors the start again; that's how you go back to a single point in time.
-    fun setStart(ms: Long) { vm.dTime = ms; vm.dEndTime = vm.dEndTime?.let { clampEnd(ms, it) } }
-    fun setEnd(ms: Long) { vm.dEndTime = clampEnd(start, ms) }
+    // An end before the start is kept, marked wrong, and OK waits until you fix it: changing what
+    // you picked behind your back is worse. An end that lands in the start's minute is dropped, so
+    // it mirrors the start again; that's how you go back to a single point in time.
+    fun setStart(ms: Long) { vm.dTime = ms; vm.dEndTime = vm.dEndTime?.let { rangeEnd(ms, it) } }
+    fun setEnd(ms: Long) { vm.dEndTime = rangeEnd(start, ms) }
+    val inverted = endBeforeStart(start, vm.dEndTime, vm.dTimeUnknown)
     AlertDialog(
         onDismissRequest = ::cancel,
         title = {
@@ -1947,6 +1955,7 @@ private fun TimeDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 TimeRow(end, vm.dTimeUnknown,
                     onDate = { pickDate(end, ::setEnd) }, onTime = { pickTime(end, ::setEnd) },
                     onNow = { setEnd(now()) })
+                if (inverted) FieldError(Strings.Time.endBeforeStart)
                 // The checkbox drops its own 48dp touch padding so it lines up with the Start/Slutt
                 // headers; the whole row is the touch target instead.
                 Row(
@@ -1962,7 +1971,7 @@ private fun TimeDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(Strings.Time.done) } },
+        confirmButton = { TextButton(onClick = onDismiss, enabled = !inverted) { Text(Strings.Time.done) } },
         dismissButton = { TextButton(onClick = ::cancel) { Text(Strings.cancel) } },
     )
 }
@@ -2030,26 +2039,153 @@ private fun FieldRow(
 
 // ============================ EXPORT ============================
 
-/** The notes the export stopped on (by id, with why), drawn as the list draws them, by day. A tap
- *  opens [onClick] (the editor, to fix it). */
-@Composable
-private fun ProblemNotes(vm: MainViewModel, notes: List<Note>, problems: Map<Long, String>, onClick: (Note) -> Unit) {
-    val shown = notes.filter { it.id in problems }
-    for (group in groupNotesByDay(shown, Strings.dateNames)) {
-        DayHeader(group.label, selecting = false, allSelected = false, onToggle = {}, onLongPress = {})
-        group.notes.forEach { n ->
+/** The notes the export stopped on (by id, with why), drawn as the list draws them, by day, and
+ *  marked the same way. A tap opens [onClick] (the editor, to fix it), or toggles a mark while marking. */
+private fun LazyListScope.problemNotes(
+    vm: MainViewModel, groups: List<DayGroup>, problems: Map<Long, String>, ds: DragSelect<Long>, onClick: (Note) -> Unit,
+) {
+    for (group in groups) {
+        item(key = "day:${group.label}") {
+            val ids = group.notes.map { it.id }
+            DayHeader(
+                group.label, vm.selectionMode, allSelected = group.notes.all { it.id in vm.selected },
+                onToggle = { vm.toggleDay(ids) }, onLongPress = { vm.startSelectDay(ids) },
+            )
+        }
+        items(group.notes, key = { it.id }) { n ->
+            val selecting = vm.selectionMode
             NoteRow(
                 n, vm.noteName(n), vm.langPrefs.primary == Lang.LATIN, vm.statusFor(n.latin),
-                selecting = false, selected = false, problem = problems[n.id], onClick = { onClick(n) },
+                selecting = selecting, selected = n.id in vm.selected, problem = problems[n.id],
+                onClick = {
+                    if (ds.suppressTap) ds.suppressTap = false
+                    else if (selecting) vm.toggleSelect(n.id) else onClick(n)
+                },
             )
         }
     }
 }
 
+/** "eller" over an outlined "Eksporter som tekst": the export without a login in the app. */
+@Composable
+private fun TextExportChoice(vm: MainViewModel, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(Strings.Export.or, fontSize = 14.sp, color = cs.onSurfaceVariant)
+        OutlinedButton(
+            onClick = { vm.openTextExport() }, Modifier.padding(top = 4.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.primary),
+        ) { Text(Strings.Export.text) }
+    }
+}
+
+/** One numbered step: a circled number on the left, title + body on the right. */
+@Composable
+private fun Step(n: Int, title: String, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Box(
+            Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$n", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            content()
+        }
+    }
+}
+
+/**
+ * The text export: copy the notes as text and paste them into the site's import page. Needs no login
+ * in the app and checks nothing: the site reports any problems in «Kontroller funn». Copy, open and
+ * paste are numbered steps, since field testing showed people reaching for the share sheet. Shown
+ * over the list, like [ExportScreen].
+ */
+@Composable
+fun TextExportScreen(vm: MainViewModel) {
+    val cs = MaterialTheme.colorScheme
+    val clip = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val platform = rememberPlatformUi()
+    val exported = vm.exportNotes()
+    val isSelection = vm.exportIsSelection()
+    // remember'd: with a big batch the text runs to hundreds of KB, so don't rebuild it on every
+    // recomposition.
+    val text = remember(exported) { exportTsv(exported) }
+    // The preview shows only the first rows: laying out the FULL string is what made this screen
+    // slow to open on a big batch. The copy button copies everything.
+    val preview = remember(text) { text.lineSequence().take(20).joinToString("\n") }
+    var copied by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val clear = { vm.clearTextExported(); vm.closeExport() }
+
+    Column(Modifier.fillMaxSize().background(cs.background).bottomInsetPadding()) {
+        ScreenHeader(Strings.Export.text, onCancel = { vm.closeTextExport() })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Step(1, Strings.Export.step1) {
+                // Unwrapped, so each line reads as one row of the paste.
+                Text(
+                    preview,
+                    Modifier.padding(top = 6.dp).fillMaxWidth().height(120.dp)
+                        .border(1.dp, cs.outline, MaterialTheme.shapes.extraSmall)
+                        .verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    fontSize = 11.sp, lineHeight = 14.sp, softWrap = false,
+                )
+                Button(
+                    // Setting the clipboard is suspending since Compose 1.9.
+                    onClick = { scope.launch { clip.setClipEntry(plainTextClip(text)) }; copied = true },
+                    modifier = Modifier.padding(top = 6.dp),
+                ) { Text(if (copied) Strings.Export.copied else Strings.Export.copy) }
+            }
+            Step(2, Strings.Export.step2) {
+                Button(onClick = { platform.openUrl(Country.importUrl) }, Modifier.padding(top = 6.dp)) { Text(Strings.Export.open) }
+            }
+            Step(3, Strings.Export.step3) {
+                Text(
+                    buildAnnotatedString {
+                        append(Strings.Export.pasteBody)
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(Strings.Export.pasteEmphasis) }
+                    },
+                    Modifier.padding(top = 4.dp), fontSize = 13.sp, color = cs.onSurfaceVariant,
+                )
+            }
+            Step(4, Strings.Export.step4) {
+                Text(Strings.Export.step4Body, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
+            }
+            Step(5, Strings.Export.step5) {
+                Text(Strings.Export.step5Body, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
+                Text(
+                    if (isSelection) Strings.Export.clearSelected(exported.size) else Strings.Export.clearAll(exported.size),
+                    // A single note deletes straight through (the undo snackbar catches a mistap);
+                    // more than one asks first, same rule as the list's Slett (#157).
+                    Modifier.clickable { if (exported.size > 1) confirmClear = true else clear() }.padding(top = 10.dp),
+                    color = cs.error, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(if (isSelection) Strings.Export.clearSelectedTitle(exported.size) else Strings.Export.clearTitle) },
+            text = { Text(Strings.Export.clearBody) },
+            confirmButton = {
+                Button(
+                    onClick = { confirmClear = false; clear() },
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.error),
+                ) { Text(Strings.Export.clearConfirm) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(Strings.cancel) } },
+        )
+    }
+}
+
 /** Full-page upload: sends the notes to Artsobservasjoner's review page, lists any that need fixing
- *  first, and offers to delete the sent ones from the app. A note remembers it was sent (its
- *  sightingId), so this works on a later visit too, and an export skips what's sent already. Shown as an overlay over the
- *  list (via showExport), so it needs its own opaque background. */
+ *  first, and offers to delete the sent ones from the app. Shown as an overlay over the list (via showExport), so it needs its own opaque background. */
 @Composable
 fun ExportScreen(vm: MainViewModel) {
     val cs = MaterialTheme.colorScheme
@@ -2060,79 +2196,97 @@ fun ExportScreen(vm: MainViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     val state = vm.upload
     val running = state is UploadState.Running
+    val checking = (state as? UploadState.Running)?.sending == false
     val result = (state as? UploadState.Finished)?.result
-    val sent = exported.count { it.sightingId != null }
-    val unsent = exported.size - sent
-    val allSent = state is UploadState.Finished && unsent == 0
+    val sent = exported.count { it.id in vm.sentThisVisit }
+    val problems = vm.exportProblems()
+    // The notes with errors are skipped. While it runs, how many were skipped when it was tapped.
+    val skipped = (state as? UploadState.Running)?.skipped ?: problems.size
+    // The bar counts only the notes it tries to send.
+    val total = exported.size - skipped
+    val allSent = state is UploadState.Finished && sent > 0 && sent == total
+    // Those left out on purpose by "Eksporter resten" are hidden, as with a selection.
+    val shown = problems.filterKeys { it !in vm.skippedThisVisit }
 
+    val needsLogin = vm.exportNeedsLogin && !running
+    val selecting = vm.selectionMode
+    val haptic = LocalHapticFeedback.current
+    // System Back leaves marking first (like the list), then the screen.
+    BackHandler { if (selecting) vm.clearSelection() else vm.closeExport() }
     Column(Modifier.fillMaxSize().background(cs.background).bottomInsetPadding()) {
-        ScreenHeader(Strings.Export.title, onCancel = { vm.closeExport() })
+        Box {
+            // As tall as the list's status strip, so the selection bar drawn over it fits (as in the papirkurv).
+            ScreenHeader(Strings.Export.title, onCancel = { vm.closeExport() }, modifier = Modifier.heightIn(min = 64.dp))
+            if (selecting) SelectionBar(vm, onEdit = { vm.fixMarkedForUpload() }, Modifier.matchParentSize(), export = false)
+        }
         // The problem notes run edge to edge like the list's rows; everything else keeps a margin.
         val side = Modifier.padding(horizontal = 16.dp)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(
-                if (isSelection) Strings.Upload.infoMarked else Strings.Upload.info + " " + Strings.Upload.subsetHint,
-                side.padding(top = 12.dp), fontSize = 14.sp, color = cs.onSurfaceVariant,
-            )
-            if (vm.exportNeedsLogin && !running) {
-                Text(Strings.Upload.logInFirst, side.padding(top = 12.dp))
-                Button(onClick = { vm.logInForExport() }, side.padding(top = 8.dp)) { Text(Strings.Upload.logIn) }
-            } else {
-                // Off while it runs, once all are sent, and until the notes it stopped on are fixed.
-                val toFix = result is UploadResult.Blocked || (result is UploadResult.Done && result.failed.isNotEmpty())
-                // While it runs, the label it had when tapped.
-                val sentBefore = (state as? UploadState.Running)?.sentBefore ?: sent
-                val enabled = !running && !toFix && !allSent
-                val m = side.align(Alignment.CenterHorizontally).padding(top = 12.dp)
-                val label = @Composable { text: String ->
-                    // With large text: balanced lines, centred, instead of a lone "(30)".
-                    Text(text, textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
-                }
-                // All sent already: send them again, for notes deleted on the site.
-                val again = sentBefore == exported.size && exported.isNotEmpty()
-                Button(onClick = { if (again) vm.exportAgain() else vm.uploadExported() }, m, enabled) {
-                    label(
-                        when {
-                            again -> Strings.Upload.again(exported.size)
-                            sentBefore == 0 -> Strings.Upload.button(exported.size, all = !isSelection)
-                            // Stopped on this visit: the app doesn't know whether the problem is gone.
-                            result != null -> Strings.Upload.retry(exported.size - sentBefore)
-                            else -> Strings.Upload.rest(exported.size - sentBefore)
-                        },
-                    )
-                }
-            }
-            if (state != UploadState.Idle) {
-                // How many of the notes are sent; it stays where an export stopped.
-                // The bar reads its value later, when it draws: give it this value, not the view model's.
-                val fraction = sent / exported.size.coerceAtLeast(1).toFloat()
-                LinearProgressIndicator({ fraction }, side.fillMaxWidth().padding(top = 16.dp).height(6.dp), gapSize = 0.dp, drawStopIndicator = {})
-                if (allSent) {
-                    Text(Strings.Upload.allExported(sent), side.padding(top = 6.dp), color = cs.primary, fontWeight = FontWeight.Medium)
+        val listState = rememberLazyListState()
+        val groups = groupNotesByDay(exported.filter { it.id in shown }, Strings.dateNames)
+        val orderedIds = groups.flatMap { g -> g.notes.map { it.id } }
+        val orderedIndex = remember(orderedIds) { orderedIds.withIndex().associate { (i, id) -> id to i } }
+        val ds = remember { DragSelect<Long>({ vm.selected.toSet() }, vm::setSelection) }
+        SelectDragAutoScroll(listState, orderedIds, orderedIndex, ds)
+        LazyColumn(
+            Modifier.weight(1f).dragToSelect(listState, orderedIds, orderedIndex, haptic, ds).scrollIndicator(listState),
+            state = listState, userScrollEnabled = !ds.active, contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item(key = "top") { Column(Modifier.fillMaxWidth()) {
+                Text(
+                    if (isSelection) Strings.Upload.infoMarked else Strings.Upload.info + " " + Strings.Upload.subsetHint,
+                    side.padding(top = 12.dp), fontSize = 14.sp, color = cs.onSurfaceVariant,
+                )
+                if (needsLogin) {
+                    val c = side.align(Alignment.CenterHorizontally)
+                    Text(Strings.Upload.logInFirst, c.padding(top = 12.dp), textAlign = TextAlign.Center)
+                    Button(onClick = { vm.logInForExport() }, c.padding(top = 8.dp)) { Text(Strings.Upload.logIn) }
+                    // The way without a login in the app.
+                    TextExportChoice(vm, c.padding(top = 8.dp))
                 } else {
-                    Text(Strings.Upload.exportedOf(sent, exported.size), side.padding(top = 6.dp), fontSize = 14.sp, color = cs.onSurfaceVariant)
-                }
-            }
-            val reason = @Composable { i: Interruption? ->
-                if (i is Interruption.Failed) Text(i.reason, side.padding(top = 2.dp), color = cs.error, fontWeight = FontWeight.Medium)
-            }
-            when (result) {
-                null -> {}
-                is UploadResult.NotStarted -> reason(result.why)
-                is UploadResult.Blocked -> {
-                    Text(Strings.Upload.blocked(result.problems.size), side.padding(top = 12.dp, bottom = 8.dp), color = cs.error, fontWeight = FontWeight.Medium)
-                    ProblemNotes(vm, exported, result.problems) { vm.fixForUpload(it) }
-                }
-                is UploadResult.Done -> {
-                    reason(result.stopped)
-                    if (result.failed.isNotEmpty()) {
-                        Text(Strings.Upload.someFailed(result.failed.size), side.padding(top = 12.dp, bottom = 8.dp), color = cs.error, fontWeight = FontWeight.Medium)
-                        ProblemNotes(vm, exported, result.failed) { vm.fixForUpload(it) }
+                    // While it runs, the label it had when tapped.
+                    val sentBefore = (state as? UploadState.Running)?.sentBefore ?: sent
+                    val left = total - sentBefore
+                    val m = side.align(Alignment.CenterHorizontally).padding(top = 12.dp)
+                    val label = @Composable { text: String ->
+                        // With large text: balanced lines, centred, instead of a lone "(30)".
+                        Text(text, textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
+                    }
+                    // Off while it runs, and when all that's left has errors.
+                    Button(onClick = { vm.uploadExported() }, m, enabled = !running && left > 0) {
+                        label(
+                            when {
+                                // Some sent or with errors, also after an export stopped.
+                                left > 0 && (sentBefore > 0 || skipped > 0) -> Strings.Upload.rest(left)
+                                // Sent all but those with errors: greyed, the label barely changes from the tap.
+                                left == 0 && sentBefore > 0 && skipped > 0 -> Strings.Upload.rest(sent)
+                                else -> Strings.Upload.button(exported.size, all = !isSelection)
+                            },
+                        )
                     }
                 }
-            }
-            // Whenever some are sent, also on a later visit: you may review and delete days after.
-            if (sent > 0 && !running) {
+                // While it checks the notes, a bar without a count: one at 0 looks stuck.
+                if (checking) {
+                    LinearProgressIndicator(side.fillMaxWidth().padding(top = 16.dp).height(6.dp), gapSize = 0.dp)
+                } else if (running || result is UploadResult.Done) {
+                    // How many of the notes are sent; it stays where an export stopped.
+                    // The bar reads its value later, when it draws: give it this value, not the view model's.
+                    val fraction = sent / total.coerceAtLeast(1).toFloat()
+                    LinearProgressIndicator({ fraction }, side.fillMaxWidth().padding(top = 16.dp).height(6.dp), gapSize = 0.dp, drawStopIndicator = {})
+                    if (allSent) {
+                        Text(Strings.Upload.allExported(sent), side.padding(top = 6.dp), color = cs.primary, fontWeight = FontWeight.Medium)
+                    } else {
+                        Text(Strings.Upload.exportedOf(sent, total), side.padding(top = 6.dp), fontSize = 14.sp, color = cs.onSurfaceVariant)
+                    }
+                }
+                val reason = @Composable { i: Interruption? ->
+                    if (i is Interruption.Failed) Text(i.reason, side.padding(top = 2.dp), color = cs.error, fontWeight = FontWeight.Medium)
+                }
+                when (result) {
+                    null, is UploadResult.Blocked -> {}
+                    is UploadResult.NotStarted -> reason(result.why)
+                    is UploadResult.Done -> reason(result.stopped)
+                }
+                // Above the notes with errors, so they don't push it down. Always there: what's waiting on the site may come from an earlier export, or another app.
                 // Green text: Material's default grey reads as disabled.
                 OutlinedButton(
                     onClick = { platform.openUrl(Strings.Upload.reviewUrl) },
@@ -2141,18 +2295,25 @@ fun ExportScreen(vm: MainViewModel) {
                 ) {
                     Text(Strings.Upload.openReview)
                 }
-                // A button, so it doesn't read as one more red error line. A single note deletes
-                // straight through (the undo snackbar catches a mistap); more than one asks first,
-                // same rule as the list's Slett (#157).
-                TextButton(
-                    onClick = { if (sent > 1) confirmClear = true else { vm.clearExported(); vm.closeExport() } },
-                    side.align(Alignment.CenterHorizontally).padding(top = 8.dp), colors = ButtonDefaults.textButtonColors(contentColor = cs.error),
-                ) {
-                    Text(Strings.Upload.clearExported(sent), textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
+                if (sent > 0 && !running) {
+                    // A button, so it doesn't read as one more red error line. A single note deletes
+                    // straight through (the undo snackbar catches a mistap); more than one asks first,
+                    // same rule as the list's Slett (#157).
+                    TextButton(
+                        onClick = { if (sent > 1) confirmClear = true else { vm.clearExported(); vm.closeExport() } },
+                        side.align(Alignment.CenterHorizontally).padding(top = 8.dp), colors = ButtonDefaults.textButtonColors(contentColor = cs.error),
+                    ) {
+                        Text(Strings.Upload.clearExported(sent), textAlign = TextAlign.Center, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
+                    }
                 }
-            }
-            Spacer(Modifier.height(24.dp))
+                if (shown.isNotEmpty()) {
+                    Text(Strings.Upload.blocked(shown.size), side.padding(top = 24.dp, bottom = 8.dp), fontWeight = FontWeight.Medium)
+                }
+            } }
+            problemNotes(vm, groups, shown, ds) { vm.fixForUpload(it) }
         }
+        // Logged in, the same choice as without a login, at the bottom.
+        if (!needsLogin) TextExportChoice(vm, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
     }
     if (confirmClear) {
         AlertDialog(

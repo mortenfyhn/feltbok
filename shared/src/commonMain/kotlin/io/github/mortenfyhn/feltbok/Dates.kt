@@ -93,6 +93,10 @@ fun currentMonth(): Int = Clock.System.todayIn(TimeZone.currentSystemDefault()).
 
 // ---- the time editor's range rule ----
 
-/** An observation's end once [end] is set against [start]: it can't fall before the start, and an
- *  end in the start's minute is no range, so it's dropped (null = a single point in time). */
-fun clampEnd(start: Long, end: Long): Long? = maxOf(end, start).takeIf { it / 60_000 != start / 60_000 }
+/** An observation's end once [end] is set against [start]: an end in the start's minute is no
+ *  range, so it's dropped (null = a single point in time). */
+fun rangeEnd(start: Long, end: Long): Long? = end.takeIf { it / 60_000 != start / 60_000 }
+
+/** The range ends before it starts. Without a time of day ([timeUnknown]) only the dates count. */
+fun endBeforeStart(start: Long, end: Long?, timeUnknown: Boolean, zone: TimeZone = TimeZone.currentSystemDefault()): Boolean =
+    end != null && if (timeUnknown) end.local(zone).date < start.local(zone).date else end < start

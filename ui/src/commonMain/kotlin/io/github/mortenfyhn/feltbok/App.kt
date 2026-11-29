@@ -65,6 +65,7 @@ fun App(vm: MainViewModel, screens: @Composable (LazyListState) -> Unit = { Scre
             // System back navigates within the app instead of exiting (except on the list).
             BackHandler(enabled = vm.showExport || vm.screen != Screen.LIST) {
                 when {
+                    vm.showExport && vm.textExport -> vm.closeTextExport()
                     vm.showExport -> vm.closeExport()
                     vm.screen == Screen.SYNC -> vm.closeSync()
                     vm.screen == Screen.COOBS -> vm.closeCoObs()
@@ -96,7 +97,7 @@ fun App(vm: MainViewModel, screens: @Composable (LazyListState) -> Unit = { Scre
                     // floats above the + button's 88 dp box, as Material puts snackbars above the FAB;
                     // over it, a tap meant for + hit the snackbar or its Angre.
                     snackbarHost = {
-                        val overFab = vm.screen == Screen.LIST && !vm.selectionMode
+                        val overFab = vm.screen == Screen.LIST && !vm.selectionMode && !vm.showExport
                         SnackbarHost(snackbar, Modifier.padding(bottom = if (overFab) 40.dp + 88.dp else 40.dp))
                     },
                     containerColor = Color.Transparent,
@@ -121,5 +122,5 @@ fun Screens(vm: MainViewModel, listState: LazyListState) {
         Screen.SETTINGS -> SettingsScreen(vm)
         Screen.ARCHIVE -> ArchiveScreen(vm)
     }
-    if (vm.showExport) ExportScreen(vm)
+    if (vm.showExport) { if (vm.textExport) TextExportScreen(vm) else ExportScreen(vm) }
 }

@@ -5,6 +5,8 @@
 ## Neste utgivelse
 
 - Med stor tekst får skjermtitler egen linje når de ikke får plass, og navna på kartet blir større på Android.
+- Medobservatører velges blant brukerne på Artsobservasjoner. Navn du har skrevet inn før, knytter du til riktig bruker med ett trykk.
+- Ymse småforbedringer: «Kontroller funn» kan åpnes fra eksportsida før du eksporterer, og sluttid før starttid gir en feilmelding i stedet for å bli ignorert.
 - Slett- og Lagre-knappene legger seg ikke lenger oppå tastaturet når du skriver antall eller kommentar.
 - «Gjenopprett» i papirkurven tar deg rett tilbake til lista, der observasjonene du henta tilbake blinker.
 - Når lista er tom, står det «Ny observasjon» på +-knappen, så det er lettere å se hvor du begynner.
@@ -19,7 +21,7 @@
 - Observasjoner du får tilbake med «Angre» blinker, så du ser hvor de havna.
 - Innlogginga på Artsobservasjoner viser at den jobber mens siden laster.
 - Alder, kjønn og aktivitet kan settes til «(Uspesifisert)» i stedet for en strek.
-- Eksporter rett til «Kontroller funn» på Artsobservasjoner, uten kopiering og liming. Krever innlogging. Eksporterte observasjoner er merka i lista og blir ikke sendt to ganger.
+- Eksporter rett til «Kontroller funn» på Artsobservasjoner, uten kopiering og liming. Krever innlogging. Vil du ikke logge inn i appen, kan du eksportere som tekst som før.
 - Arter som ikke står i artslista, som insekter, kan fortsatt skrives inn. Eksporten finner dem på Artsobservasjoner.
 - GPS-knappen på kartet låser kartet til posisjonen din, så det følger med når du går. Drar du i kartet, slipper det.
 - Foreslått lokalitet treffer bedre når du står ved en punktlokalitet inne i et større område, som et vatn eller et reservat.

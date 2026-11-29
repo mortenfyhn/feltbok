@@ -132,7 +132,11 @@ Saving a new observation scrolls the list up to its day section, so you see the 
 you just added even when it starts a fresh day above where the list was scrolled.
 Saving an *edit* that changed something offers an undo ("Endra 1 observasjon"), on the
 same longer timeout as a batch edit — the old values are gone otherwise.
-**Lagre** is greyed out on an edit or batch edit until a field changes. The Slett/Lagre bar is
+**Lagre** is greyed out on an edit or batch edit until a field changes. It is also greyed out
+while a value would make the export refuse the note: an odd count with "I par" (the count turns
+red, with "«I par» krever partall" under it), or a public comment that the co-observers who aren't
+users push past 254 characters (the reason shows under the comment). The count isn't changed for
+you. The Slett/Lagre bar is
 hidden while the keyboard is open, so it doesn't sit on top of the keys.
 
 An open observation, edit or batch edit is kept in a file while you work on it. If the phone
@@ -194,8 +198,10 @@ and tapping
 The editor's time row opens a small editor with a **Start** and a **Slutt** row, each with a
 separately-tappable date and time-of-day (so you can change just the day, or just the clock).
 Slutt shows the same as Start until you edit it; then it becomes a real range that may span
-midnight. The end can never fall before the start, and an end in the same minute as the start
+midnight. An end before the start (by date only with **Uten klokkeslett**) shows "Sluttid er før
+starttid" under Slutt, and OK stays off until you fix it. An end in the same minute as the start
 is dropped, so Slutt mirrors Start again. That is how you go back to a single point in time.
+The date pickers offer no day after today, since the site refuses a sighting dated in the future.
 Each row has its own **Nå** button, pinned to the right, that sets just that end to the current
 moment. **Uten klokkeslett** keeps the date but leaves the time unspecified, for observations
 logged after the fact, when you don't remember the time; it exports with the date filled in and
@@ -208,24 +214,27 @@ showing first names; tapping it opens a picker. It works like the species search
 with the names you've used before that match what you type (alphabetical by surname, the
 last word of the name; each has a
 switch showing whether it's on this observation, and tapping the row flips it), then
-matching **Artsobservasjoner users**, then **Legg til «…»** at the bottom to add the typed
-name as free text. The keyboard's Done key only hides the keyboard, and leaving the picker
-never adds what's in the field.
+matching **Artsobservasjoner users**. Only users can be added, so adding someone new needs a
+connection; someone already in your list works offline. The keyboard's Done key only hides the
+keyboard, and leaving the picker never adds what's in the field.
 
 A **Ingen medobservatører** button at the bottom switches everyone off in one tap (greyed out while
 nobody is on, and hidden while the keyboard is open).
 
 The user search runs when you've typed 3 or more letters and you're online;
-**Søker…** shows while it runs. Your own names filter from the same 3 letters, so both
+**Søker…** shows while it runs. It matches names, and a whole brukeralias, which comes first. Your own names filter from the same 3 letters, so both
 lists update together. Users show like on Artsobservasjoner: name and place in grey
 italics. Their brukeralias shows in brackets only when another user on screen has the same
-name and place, since aliases can look odd and people may not know they're public.
+name and place, or when it's what you typed, since aliases can look odd and people may not know
+they're public.
 Tapping one adds them and saves them to your
-list, with place and alias, so they show up offline next time. **Legg til «…»** is the
-fallback for when you're offline, the name isn't found, or the person isn't a user: it's
-hidden while the search runs and when a saved name or a user matches exactly, so with
-namesakes you pick the right one by place and alias. An observation stores a picked user
+list, with place and alias, so they show up offline next time. An observation stores a picked user
 as their brukeralias, so namesakes never mix and what it exports is fixed when you pick.
+
+Names typed in as free text before co-observers had to be users stay in the list, marked "Må
+knyttes til Artsobservasjoner" in red, with no switch unless they're on. Tapping one searches for the name
+("Hvilken bruker er «…»?"), showing only that name above the hits, and picking the user links it: the user takes the name's place in your
+list, the party and every observation in the app, so one pick fixes them all.
 
 A name you type joins the list right away, so switching it off doesn't make it disappear.
 The names are remembered locally; only the search text is sent to Artsobservasjoner. To
@@ -254,8 +263,8 @@ tracks exactly what you last saved, since wrongly crediting someone who wasn't t
 public database) is worse than the small chore of clearing it.
 
 On export, a user picked from the search is linked to the sighting as an observer, by their user
-id (looked up by brukeralias when the app doesn't have it yet, so namesakes never mix). A
-free-text name can't be linked, so it goes into the public comment as "Medobservatør: …".
+id (looked up by brukeralias when the app doesn't have it yet, so namesakes never mix). A note
+with a name that isn't linked to a user needs fixing before it's exported.
 
 ## Comments
 
@@ -408,37 +417,53 @@ scopes the whole screen to the marked notes.
 Exporting needs a login. When the screen opens it checks the stored login with the site; without
 one, or when the site refuses it, a "Logg inn" button stands in for the export button, and logging
 in returns to the screen. Offline the export button stays on, and the export says what's wrong.
+Under "Logg inn", after "eller", an outlined "Eksporter som tekst" opens the text export; logged in,
+the same "eller" and button sit at the bottom of the screen. So the app works without a login in it.
 
 Every note is checked before anything is sent: first in the app (a
 locality that still exists, known age, sex and activity, an even count for "I par", no date in the
 future, an end after the start), then against the site (the taxon id when the bundled list lacks
-it or the species was typed in, the co-observers' user ids, the comment's length with the co-observers added). Any problem
+it or the species was typed in, co-observers linked to users and their user ids, the comments' length). Any problem
 blocks the whole export, so it never stops halfway over something the app could find. The notes
-that need fixing are listed like the main list, each with what's wrong (the fix is left out where
-it's obvious); a tap opens the editor and returns to the export screen. The export button stays off until all are fixed.
+with errors are listed like the main list under "3 observasjoner må rettes før eksport", each with
+what's wrong (the fix is left out where it's obvious); a tap opens the editor and returns to the
+export screen. The export button becomes "Eksporter resten (27)", which sends the others. Those it
+leaves out are then hidden, as with a selection: they stay in the main list. They are
+marked as in the list (long-press, drag, day headers), and the bar over the header offers Endre and
+Slett for the marked ones. Endre returns to the export screen, where the fixed notes leave the list.
+The export screen keeps its own marks: the list's marks are back when you leave it.
 
-While it sends, a bar and "12 av 30 eksportert" show how far it got, and the greyed button keeps
-the label it was tapped with. The bar stays where an export stopped (at 0 when nothing was sent):
+While it sends, a bar and "12 av 27 eksportert" show how far it got, and the greyed button keeps
+the label it was tapped with. The bar counts only the notes it sends, not those with errors. It
+counts only once sending starts. While the notes are checked, a moving bar without a count shows
+instead, and nothing shows when the check finds errors or the export can't start. It
+stays where an export stopped (at 0 when nothing was sent):
 - A lost connection or login stops it, with the reason under the bar, and the button becomes
-  "Prøv igjen (18 gjenstår)".
+  "Eksporter resten (15)".
 - A note the site rejects is listed with the site's own reason (asked for in Norwegian, without
-  its "Invalid arguments: " prefix); the rest are sent. The button
-  stays off until it's fixed.
+  its "Invalid arguments: " prefix), under the same heading; the rest are sent.
 
-Each sent note keeps its sighting id from the site, so the app remembers it's exported, on this
-visit and every later one. The list shows an upload icon by its time, and its editor says
-"Eksportert til Artsobservasjoner" (an edit doesn't reach the site). The mark means the app sent
-it, not that it's still on the site. An export skips the notes sent already, so it never
-duplicates one; with some sent, the button reads "Eksporter resten (3)" (or "Prøv igjen" after an
-export stopped on this visit). When all of them are sent, the button reads "Eksporter på nytt (30)",
-for notes deleted on the site: it forgets the marks and sends them all, without asking first. To send only some again, mark them in the list first.
+The screen remembers what it sent only while it's open, so a retry or "Eksporter resten" never
+sends a note twice. The next visit sends exactly what it's asked to, including notes sent before:
+duplicates are the user's call, and «Kontroller funn» shows them. Each note keeps its sighting id
+from the site, but nothing uses it yet.
 
-When all are sent, the bar is full and reads "✓ 30 av 30 eksportert" and the export button stays
-off for the rest of the visit. Whenever some notes are sent, also on a later visit, two actions
-show: "Åpne «Kontroller funn»" (the old site's review page, which most users prefer) and "Slett
-eksporterte observasjoner fra appen (30)", which deletes only the sent notes. Deleting follows the
-list's `Slett` rule: more than one asks first, a single one goes straight away, both undoable, and
+When all are sent, the bar is full and reads "✓ 27 av 27 eksportert", and the export button is off.
+After "Eksporter resten" it keeps its label, "Eksporter resten (27)", so it barely changes. "Åpne «Kontroller funn»" (the old site's review page, which most
+users prefer) is always there, also before exporting. Once some notes are sent on this visit,
+"Slett eksporterte observasjoner fra appen (27)" shows too, which deletes only the sent notes. Both
+sit above any notes with errors, so a long list doesn't push them down.
+Deleting follows the list's `Slett` rule: more than one asks first, a single one goes straight away, both undoable, and
 the notes land in the papirkurv.
+
+### Eksporter som tekst
+
+The text export, the app's only export before the direct one. Five numbered steps: copy the notes
+as text (a preview shows the first rows), open the site's import page, paste and tap Importer,
+check «Kontroller funn», and delete in the app. It checks nothing: every note goes as it is, also
+with a species typed in, and the site reports any problems in «Kontroller funn». So "Slett alle
+observasjoner (49)" deletes every note in the export, with the list's `Slett` rule. `‹ Tilbake`
+returns to the export screen. Each visit to the export opens the direct export, not the text one.
 
 ## Papirkurv
 

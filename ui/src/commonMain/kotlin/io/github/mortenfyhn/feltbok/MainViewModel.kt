@@ -339,18 +339,42 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     private fun syncPartyToNewest() { notes.maxByOrNull { it.time }?.let { storeParty(it.coObservers) } }
 
     /** Users picked from the search, by brukeralias. A note stores a picked user as their alias (what the
-     *  import links on, so export writes it as is) and a free-text name as typed; this map is only for
-     *  showing the alias as a name. */
+     *  export links on). A name typed in before co-observers had to be users is stored as typed, and
+     *  isn't in this map until it's linked to a user ([linkCoObs]). */
     val coObsUsers = mutableStateMapOf<String, AoUser>().apply { putAll(loadCoObsUsers(storage)) }
 
     /** The name to show for a stored co-observer: the user's name for an alias, else the text itself. */
     fun coObsName(s: String): String = coObsUsers[s]?.name ?: s
 
-    /** Add a user from the online search to the draft. */
+    /** Add a user from the online search to the draft. They join your list straight away (at zero
+     *  uses, so ranking still counts real uses), so switching them off doesn't make them vanish. */
     fun addAoUser(u: AoUser) {
         coObsUsers[u.alias] = u
         saveCoObsUsers(storage, coObsUsers.values)
-        addCoObs(u.alias)
+        if (u.alias !in dCoObs) dCoObs.add(u.alias)
+        if (u.alias !in coObsUses) { coObsUses[u.alias] = 0; saveCoObsUses(storage, coObsUses) }
+    }
+
+    /** A name typed in before co-observers had to be users. The export refuses it until it's linked. */
+    fun isUnlinked(name: String) = name !in coObsUsers
+
+    /** Link the typed-in [name] to user [u]: the user takes its place in your list, the party, the
+     *  draft and every note, so one pick fixes all of them. The note open in the editor gets it on
+     *  Lagre, like any other edit there. */
+    fun linkCoObs(name: String, u: AoUser) {
+        coObsUsers[u.alias] = u
+        saveCoObsUsers(storage, coObsUsers.values)
+        coObsUses[u.alias] = (coObsUses[u.alias] ?: 0) + (coObsUses.remove(name) ?: 0)
+        saveCoObsUses(storage, coObsUses)
+        if (name in dCoObs) dLinked = true
+        val draft = linked(dCoObs, name, u.alias)
+        dCoObs.clear(); dCoObs.addAll(draft)
+        if (name in party) storeParty(linked(party, name, u.alias))
+        for (i in notes.indices) if (notes[i].id != editingId && name in notes[i].coObservers) {
+            notes[i] = notes[i].copy(coObservers = linked(notes[i].coObservers, name, u.alias))
+            recheckProblem(notes[i].id)
+        }
+        persist()
     }
 
     /** Known co-observer names for the picker (pure ordering in [coObserverOptions]). */
@@ -358,17 +382,6 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
 
     /** Toggle a name on/off the draft's co-observers. */
     fun toggleCoObs(name: String) { if (!dCoObs.remove(name)) dCoObs.add(name) }
-
-    /** Add a free-text name to the draft (deduped, trimmed); no-op on blank. The name joins the
-     *  autocomplete register straight away (at zero uses, so ranking still counts real uses) - it
-     *  used to get in only on save, so un-ticking a just-typed name made it vanish from the picker
-     *  entirely. Only Slett removes a name now. */
-    fun addCoObs(name: String) {
-        val n = name.trim()
-        if (n.isBlank()) return
-        if (n !in dCoObs) dCoObs.add(n)
-        if (n !in coObsUses) { coObsUses[n] = 0; saveCoObsUses(storage, coObsUses) }
-    }
 
     /** Switch everyone off the draft; the party syncs to this on save. */
     fun clearCoObs() = dCoObs.clear()
@@ -394,7 +407,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         get() = screenState
         private set(value) {
             screenState = value
-            // Back on the list after fixing a note from the export screen: return to the export screen.
+            // Back on the list after fixing notes from the export screen: return to the export screen.
             if (value == Screen.LIST) fixingForUpload?.let(::returnToUpload)
         }
     var showExport by mutableStateOf(false); private set
@@ -438,13 +451,20 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     var dUncertain by mutableStateOf(false)
     val dCoObs = mutableStateListOf<String>()      // co-observers on the draft (#128)
     var dHideUntil by mutableStateOf<Long?>(null)  // hide from others until this date (#181); null = not hidden
+
+    // A co-observer on the draft was linked to a user. Lagre then has something to save, even when
+    // the user's alias is the typed name itself.
+    private var dLinked by mutableStateOf(false)
     val isEditing: Boolean get() = editingId != null
-    val editingExported: Boolean get() = editingId?.let { id -> notes.firstOrNull { it.id == id }?.sightingId } != null
 
     /** Whether leaving the editor would actually lose work, so Back/✕ can skip the discard confirm
      *  when there's nothing to discard. A new observation is always unsaved work; an edit only
      *  counts if a field changed from the saved note, a batch edit if it would write anything. */
+    /** The draft can't be exported as it is; the editor won't save it until it's fixed. */
+    fun draftOddPair() = oddPair(dSex, dCount)
+
     fun draftHasChanges(): Boolean {
+        if (dLinked) return true
         if (batchEditing) return !batchChange().isNoOp
         val orig = editingId?.let { id -> notes.firstOrNull { it.id == id } } ?: return true
         val loc = dLoc
@@ -553,7 +573,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         editingId = null; changingSpecies = false; fromCopy = false
         dSpecies = ""; dLatin = ""; dCount = 1
         dAge = ""; dAct = ""; dSex = ""; dPub = ""; dPriv = ""; dUncertain = false
-        dLoc = null; dTime = 0L; dEndTime = null; dTimeUnknown = false; dHideUntil = null
+        dLoc = null; dTime = 0L; dEndTime = null; dTimeUnknown = false; dHideUntil = null; dLinked = false
         dCoObs.clear(); dCoObs.addAll(party)   // a new obs inherits the current party (#128)
     }
 
@@ -604,7 +624,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         dPub = n.publicComment; dPriv = n.privateComment
         dTime = n.time; dEndTime = n.endTime; dTimeUnknown = n.timeUnknown; dUncertain = n.uncertain
         dCoObs.clear(); dCoObs.addAll(n.coObservers)
-        dHideUntil = n.hideUntil
+        dHideUntil = n.hideUntil; dLinked = false
         dLoc = localities.firstOrNull { it.lokalitet == n.locName && it.lat == n.lat && it.lon == n.lon }
             ?: Locality(n.locId, n.locName, "", "", n.lat, n.lon, 0, 0.0)
         screen = Screen.DETAIL
@@ -968,7 +988,7 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         dTime = shared { it.time } ?: 0L
         dEndTime = shared { it.endTime }
         dTimeUnknown = false   // batch edit doesn't touch the no-time flag; keep the checkbox off
-        dHideUntil = shared { it.hideUntil }
+        dHideUntil = shared { it.hideUntil }; dLinked = false
 
         batchBaseline = BatchBaseline(dSpecies, dLatin, dCount, dAge, dSex, dAct, locKey, dTime, dEndTime, dCoObs.toList(), dHideUntil)
         batchEditing = true
@@ -1078,19 +1098,38 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     fun exportSelected() { exportScope = selected.toList(); openExportScreen() }
     private fun openExportScreen() {
         // A new visit, unless an upload from the last one still runs.
-        if (upload !is UploadState.Running) upload = UploadState.Idle
+        if (upload !is UploadState.Running) { upload = UploadState.Idle; sentThisVisit.clear(); skippedThisVisit.clear() }
+        // The export screen marks its own notes to fix; the list gets its marks back on leaving.
+        listMarks = selected.toList()
+        clearSelection()
+        textExport = false
         showExport = true
         checkExportLogin()
     }
 
-    // A note with a sighting id is sent already: exporting again would duplicate it on the site.
-    private fun exportLeft(): List<Note> = exportNotes().filter { it.sightingId == null }
+    /** The notes (by id) sent during this visit to the export screen, so a retry or "Eksporter
+     *  resten" doesn't send them twice. Forgotten on leaving: the next export sends what it's asked to. */
+    val sentThisVisit = mutableStateListOf<Long>()
+
+    /** The notes with errors that "Eksporter resten" left out on this visit, so the export screen
+     *  stops listing them; a note the site rejects while sending is still listed. */
+    val skippedThisVisit = mutableStateListOf<Long>()
+    private fun exportLeft(): List<Note> = exportNotes().filter { it.id !in sentThisVisit }
 
     /** The export screen offers "Logg inn" instead of exporting: no login, or the site refused it. */
     var exportNeedsLogin by mutableStateOf(false); private set
     private fun checkExportLogin() { viewModelScope.launch { exportNeedsLogin = loginRefused(platform) } }
+    private var listMarks: List<Long> = emptyList()
+
+    /** The text export (copy, paste into the site's import page): no login in the app, and no checks,
+     *  so the site reports any problems. Back returns to the export screen. */
+    var textExport by mutableStateOf(false); private set
+    fun openTextExport() { textExport = true }
+    fun closeTextExport() { textExport = false }
+
     fun closeExport() {
         showExport = false
+        setSelection(listMarks.filter { id -> notes.any { it.id == id } })
         // A running upload carries on, and its result shows if the screen is opened again.
         if (upload is UploadState.Finished) upload = UploadState.Idle
     }
@@ -1098,23 +1137,37 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     var upload by mutableStateOf<UploadState>(UploadState.Idle); private set
     private val taxonIds by lazy { loadTaxonIds(storage) }
 
-    private var fixingForUpload: Long? = null // the note opened from the upload screen's problem list
+    // The notes opened from the upload screen's problem list, as they were when opened.
+    private var fixingForUpload: Map<Long, Note>? = null
 
     /** Open [n] in the editor from the upload screen's problem list. Leaving the editor returns there. */
     fun fixForUpload(n: Note) {
-        fixingForUpload = n.id
+        fixingForUpload = mapOf(n.id to n)
         showExport = false
         editNote(n)
     }
 
-    // The note leaves the problem list once it passes the local checks (the next upload checks the
-    // rest again). Still failing, it stays, with the reason it fails for now.
-    private fun returnToUpload(id: Long) {
+    /** Edit the notes marked in the upload screen's problem list, all at once. Leaving returns there. */
+    fun fixMarkedForUpload() {
+        fixingForUpload = notes.filter { it.id in selected }.associateBy { it.id }
+        showExport = false
+        startBatchEdit()
+    }
+
+    private fun returnToUpload(before: Map<Long, Note>) {
         fixingForUpload = null
         showExport = true
-        val n = notes.firstOrNull { it.id == id } ?: return dropProblem(id) // deleted in the editor
-        val problem = uploadProblem(n, nowMs()) ?: return dropProblem(id)
-        updateResult { r -> if (r is UploadResult.Blocked) UploadResult.Blocked(r.problems + (id to Strings.Upload.problem(problem, n))) else r }
+        // Only the changed ones: a check only the site runs would let an unchanged note through.
+        before.forEach { (id, n) -> if (notes.firstOrNull { it.id == id } != n) recheckProblem(id) }
+    }
+
+    // A note leaves the problem list once it passes the local checks (the next upload checks the
+    // rest again). Still failing, it stays, with the reason it fails for now.
+    private fun recheckProblem(id: Long) {
+        val n = notes.firstOrNull { it.id == id }
+        val problem = n?.let { localProblem(it, nowMs()) { s -> s in coObsUsers } } // null too when deleted in the editor
+        if (problem == null) dropProblem(id)
+        else updateResult { r -> if (r is UploadResult.Blocked) UploadResult.Blocked(r.problems + (id to problem)) else r }
     }
 
     private fun dropProblem(id: Long) = updateResult { r ->
@@ -1131,30 +1184,44 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
         if (s is UploadState.Finished) upload = f(s.result)?.let(UploadState::Finished) ?: UploadState.Idle
     }
 
+    /** The unsent notes listed as needing a fix, by id, with why. "Eksporter resten" skips them. Not
+     *  the ones deleted since, which an undo brings back. */
+    fun exportProblems(): Map<Long, String> {
+        val problems = when (val r = (upload as? UploadState.Finished)?.result) {
+            is UploadResult.Blocked -> r.problems
+            is UploadResult.Done -> r.failed
+            is UploadResult.NotStarted, null -> return emptyMap()
+        }
+        val left = exportLeft().mapTo(HashSet()) { it.id }
+        return problems.filterKeys { it in left }
+    }
+
     fun uploadExported() {
         if (upload is UploadState.Running) return
-        val todo = exportLeft().sortedBy { it.time }
-        upload = UploadState.Running(exportNotes().size - todo.size)
+        val skipped = exportProblems()
+        val left = exportLeft()
+        val todo = left.filter { it.id !in skipped }.sortedBy { it.time }
+        upload = UploadState.Running(exportNotes().size - left.size, skipped.size)
+        skippedThisVisit += skipped.keys.filter { it !in skippedThisVisit }
         viewModelScope.launch {
-            val r = uploadNotes(platform, todo, taxonIds, coObsUsers.toMap()) { n, sightingId ->
+            val onSending = { upload = (upload as? UploadState.Running)?.copy(sending = true) ?: upload }
+            val r = uploadNotes(platform, todo, taxonIds, coObsUsers.toMap(), onSending) { n, sightingId ->
+                sentThisVisit += n.id
                 val i = notes.indexOfFirst { it.id == n.id }
                 if (i >= 0) { notes[i] = notes[i].copy(sightingId = sightingId); persist() }
             }
-            upload = UploadState.Finished(r)
+            // The skipped notes still need fixing, so they stay listed.
+            upload = UploadState.Finished(
+                if (skipped.isEmpty()) r else when (r) {
+                    is UploadResult.Blocked -> UploadResult.Blocked(skipped + r.problems)
+                    is UploadResult.Done -> r.copy(failed = skipped + r.failed)
+                    is UploadResult.NotStarted -> UploadResult.Done(0, skipped, r.why)
+                },
+            )
             val why = (r as? UploadResult.NotStarted)?.why ?: (r as? UploadResult.Done)?.stopped
             if (why == Interruption.LoggedOut) exportNeedsLogin = true
             checkSession()
         }
-    }
-
-    /** Export every note in scope again, for when they were deleted on the site: forgets that they
-     *  were sent, then exports as usual. */
-    fun exportAgain() {
-        if (upload is UploadState.Running) return
-        val ids = exportNotes().map { it.id }.toSet()
-        for (i in notes.indices) if (notes[i].id in ids) notes[i] = notes[i].copy(sightingId = null)
-        persist()
-        uploadExported()
     }
 
     /** The notes the current export covers - the marked ones when exporting a selection, else all.
@@ -1166,12 +1233,19 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
      *  step's wording so it never claims to wipe "alle observasjoner" when it only clears a subset. */
     fun exportIsSelection(): Boolean = exportScope != null
 
-    /** Clear the exported notes - after they've been imported and published. Only the sent notes in
-     *  the export's scope (a selection, or all), so it never deletes a note that isn't on the site.
+    /** Clear the exported notes - after they've been imported and published. Only the notes sent on
+     *  this visit, so it never deletes a note that isn't on the site.
      *  Undoable like the other deletes (#122), so a mis-tap recovers. */
     fun clearExported() {
-        archive(exportNotes().filter { it.sightingId != null })
+        archive(exportNotes().filter { it.id in sentThisVisit })
         clearSelection()  // the exported notes are gone; leave selection mode too
+    }
+
+    /** Delete every note in the text export: all of them reach «Kontroller funn», and any problems
+     *  are fixed there. Undoable like [clearExported]. */
+    fun clearTextExported() {
+        archive(exportNotes())
+        clearSelection()
     }
 
     private fun persist() {

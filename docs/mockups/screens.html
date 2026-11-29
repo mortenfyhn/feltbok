@@ -182,7 +182,7 @@ and change it. Matched against the emulator on 2026-11-15 (v1.5-22). See README.
 
 <!-- ===================== EXPORT (ExportScreen) ===================== -->
 <figure id="export">
-<figcaption>Eksporter (ExportScreen), before exporting. Sends the notes straight to «Kontroller funn». Only the notes not exported yet; with some exported, the button reads «Eksporter resten (n)».</figcaption>
+<figcaption>Eksporter (ExportScreen), before exporting. Sends the notes straight to «Kontroller funn».</figcaption>
 <div class="phone">
   <div class="statusbar">17:12</div>
   <div class="header"><span class="lead">‹ Tilbake</span><span class="title">Eksporter</span><span></span></div>
@@ -190,7 +190,9 @@ and change it. Matched against the emulator on 2026-11-15 (v1.5-22). See README.
     <div class="scroll" style="padding:12px 16px">
       <div style="font-size:14px;line-height:20px;color:var(--muted)">Eksporter alle observasjonene i lista til «Kontroller funn» på Artsobservasjoner. Vil du bare eksportere noen? Marker dem i lista først.</div>
       <div style="margin-top:12px;text-align:center"><span class="btn">Eksporter alle (29)</span></div>
+      <div style="margin-top:16px;text-align:center"><span class="btn-outline">Åpne «Kontroller funn»</span></div>
     </div>
+    <div style="text-align:center;padding-bottom:8px"><div style="font-size:14px;color:var(--muted)">eller</div><span class="btn-outline" style="margin-top:4px">Eksporter som tekst</span></div>
   </div>
   <div class="gesturebar"></div>
 </div>
@@ -198,16 +200,66 @@ and change it. Matched against the emulator on 2026-11-15 (v1.5-22). See README.
 
 <!-- ===================== EXPORT, DONE ===================== -->
 <figure id="export-done">
-<figcaption>Eksporter on a later visit, with every note exported. Exported notes get the upload icon in the list.</figcaption>
+<figcaption>Eksporter once every note is sent.</figcaption>
 <div class="phone">
   <div class="statusbar">17:14</div>
   <div class="header"><span class="lead">‹ Tilbake</span><span class="title">Eksporter</span><span></span></div>
   <div class="content">
     <div class="scroll" style="padding:12px 16px">
       <div style="font-size:14px;line-height:20px;color:var(--muted)">Eksporter alle observasjonene i lista til «Kontroller funn» på Artsobservasjoner. Vil du bare eksportere noen? Marker dem i lista først.</div>
-      <div style="margin-top:12px;text-align:center"><span class="btn">Eksporter på nytt (29)</span></div>
+      <div style="margin-top:12px;text-align:center"><span class="btn" style="opacity:.38">Eksporter alle (29)</span></div>
+      <div style="margin-top:16px;color:var(--primary);font-weight:500">✓ 29 av 29 eksportert</div>
       <div style="margin-top:16px;text-align:center"><span class="btn-outline">Åpne «Kontroller funn»</span></div>
       <div style="margin-top:8px;text-align:center"><span class="btn-text danger">Slett eksporterte observasjoner fra appen (29)</span></div>
+    </div>
+    <div style="text-align:center;padding-bottom:8px"><div style="font-size:14px;color:var(--muted)">eller</div><span class="btn-outline" style="margin-top:4px">Eksporter som tekst</span></div>
+  </div>
+  <div class="gesturebar"></div>
+</div>
+</figure>
+
+<!-- ===================== EXPORT, NOT LOGGED IN ===================== -->
+<figure id="export-login">
+<figcaption>Eksporter without a login in the app.</figcaption>
+<div class="phone">
+  <div class="statusbar">17:12</div>
+  <div class="header"><span class="lead">‹ Tilbake</span><span class="title">Eksporter</span><span></span></div>
+  <div class="content">
+    <div class="scroll" style="padding:12px 16px;text-align:center">
+      <div style="font-size:14px;line-height:20px;color:var(--muted);text-align:left">Eksporter alle observasjonene i lista til «Kontroller funn» på Artsobservasjoner. Vil du bare eksportere noen? Marker dem i lista først.</div>
+      <div style="margin-top:12px">Logg inn på Artsobservasjoner for å eksportere.</div>
+      <div style="margin-top:8px"><span class="btn">Logg inn</span></div>
+      <div style="margin-top:8px;font-size:14px;color:var(--muted)">eller</div>
+      <div style="margin-top:4px"><span class="btn-outline">Eksporter som tekst</span></div>
+      <div style="margin-top:16px"><span class="btn-outline">Åpne «Kontroller funn»</span></div>
+    </div>
+  </div>
+  <div class="gesturebar"></div>
+</div>
+</figure>
+
+<!-- ===================== EXPORT AS TEXT (TextExportScreen) ===================== -->
+<figure id="export-text">
+<figcaption>Eksporter som tekst (TextExportScreen): copy and paste, no login in the app. ‹ Tilbake returns to Eksporter.</figcaption>
+<div class="phone">
+  <div class="statusbar">17:12</div>
+  <div class="header"><span class="lead">‹ Tilbake</span><span class="title">Eksporter som tekst</span><span></span></div>
+  <div class="content">
+    <div class="scroll steps">
+      <div class="step"><span class="num">1</span><div style="min-width:0"><div class="title">Kopier observasjoner</div>
+        <div class="tsv">Artsnavn	Antall	Alder	Kjønn	Aktivitet	Lokalitetsnavn
+fiskemåke	4	Adult		Rastende	354430
+ub. svane	1	Adult		Trekkende	349975
+kjøttmeis	2				Theisendammen
+kråke	3			Næringssøkende	354419
+kråke	20			Overflygende	354139
+svarthalespove	6	Adult	I par	Næringssøkende	368841</div>
+        <span class="btn">Kopier</span></div></div>
+      <div class="step"><span class="num">2</span><div><div class="title">Åpne Artsobservasjoner</div><span class="btn">Åpne</span></div></div>
+      <div class="step"><span class="num">3</span><div><div class="title">Lim inn og importer</div><div class="body">Lim inn observasjonene og trykk <b>Importer</b></div></div></div>
+      <div class="step"><span class="num">4</span><div><div class="title">Kontroller funn</div><div class="body">Sjekk at observasjonene vises i Artsobservasjoner</div></div></div>
+      <div class="step"><span class="num">5</span><div><div class="title">Slett i appen</div><div class="body">Når alt er på plass, kan du slette observasjonene i appen</div>
+        <div class="danger" style="font-weight:500;margin-top:10px">Slett alle observasjoner (29)</div></div></div>
     </div>
   </div>
   <div class="gesturebar"></div>

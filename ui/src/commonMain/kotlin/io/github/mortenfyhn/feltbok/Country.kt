@@ -92,6 +92,9 @@ object Country {
     // (osmdroid zoom) so it shows the country rather than one valley.
     val mapCenterLat = 63.7
     val mapCenterLon = 8.7
+
+    // The old site's import page, for the text export.
+    val importUrl = "https://www.artsobservasjoner.no/ImportSighting"
     val mapOverviewZoom = 5.0
 
     // ---- logging in: a WebView logs in, and the app sends its session cookie with its own requests

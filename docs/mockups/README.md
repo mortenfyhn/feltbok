@@ -15,7 +15,7 @@ HTML mockups of the app's screens, as starting points for designing new UI.
    screenshot on the emulator (see "Check UI changes on the emulator" in `AGENTS.md`). If the
    stored screen has drifted, fix it in `screens.html` too.
 4. To show a flow, put the phones in a `.flow` row with `<span class="arrow">→</span>` between
-   them, a `.step-cap` caption above each, and `.tap` on the element the user taps.
+   them, a `.step-cap` caption above each, and `.tap` on the element the user taps (it puts a hand on it).
 5. Show several variants side by side when the design is still open.
 
 Mockups of new designs are throwaway; don't commit them unless asked. Do commit fixes to

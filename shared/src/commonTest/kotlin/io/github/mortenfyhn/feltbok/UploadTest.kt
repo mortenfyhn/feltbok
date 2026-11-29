@@ -66,6 +66,7 @@ class UploadTest {
         assertEquals(UploadProblem.UNKNOWN_ACTIVITY, uploadProblem(note({ it.copy(activity = "Rasta") }), now, oslo))
         assertEquals(UploadProblem.ODD_PAIR, uploadProblem(note({ it.copy(sex = "I par", count = 3) }), now, oslo))
         assertEquals(UploadProblem.FUTURE, uploadProblem(note({ it.copy(time = now + 86_400_000) }), now, oslo))
+        assertEquals(UploadProblem.END_BEFORE_START, uploadProblem(note({ it.copy(endTime = it.time - 60_000) }), now, oslo))
         // Later today is fine: the server compares dates.
         assertEquals(null, uploadProblem(note({ it.copy(time = now + 3_600_000) }), now, oslo))
     }

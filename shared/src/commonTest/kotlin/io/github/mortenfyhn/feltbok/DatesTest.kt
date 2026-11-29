@@ -5,7 +5,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DatesTest {
     private val names = DateNames(
@@ -37,12 +39,21 @@ class DatesTest {
     }
 
     @Test
-    fun clampEndKeepsARealRangeAndDropsAnEmptyOne() {
+    fun rangeEndKeepsARealRangeAndDropsAnEmptyOne() {
         val start = at(2026, 6, 8, 9, 5)
         val nextDay = at(2026, 6, 9, 0, 30)
-        assertEquals(nextDay, clampEnd(start, nextDay))
-        assertEquals(start + 60_000, clampEnd(start, start + 60_000))
-        assertNull(clampEnd(start, start + 59_000)) // same minute
-        assertNull(clampEnd(start, start - 3_600_000)) // before the start: pulled up to it
+        assertEquals(nextDay, rangeEnd(start, nextDay))
+        assertEquals(start + 60_000, rangeEnd(start, start + 60_000))
+        assertNull(rangeEnd(start, start + 59_000)) // same minute
+        assertEquals(start - 3_600_000, rangeEnd(start, start - 3_600_000)) // kept, to show it's wrong
+    }
+
+    @Test
+    fun anEndBeforeTheStartIsWrongAndWithoutTimeOnlyTheDatesCount() {
+        val start = at(2026, 6, 8, 9, 5)
+        assertTrue(endBeforeStart(start, at(2026, 6, 8, 8, 0), timeUnknown = false, utc))
+        assertFalse(endBeforeStart(start, at(2026, 6, 8, 8, 0), timeUnknown = true, utc))
+        assertTrue(endBeforeStart(start, at(2026, 6, 7, 23, 0), timeUnknown = true, utc))
+        assertFalse(endBeforeStart(start, null, timeUnknown = false, utc))
     }
 }

@@ -43,8 +43,24 @@ class CoObserverFlowTest {
     private fun openPicker() {
         val vm = MainViewModel(rule.activity.application)
         rule.setContent { App(vm) }
-        rule.runOnUiThread { listOf("Kari", "Ola").forEach(vm::addCoObs) }
+        rule.runOnUiThread { listOf("Kari", "Ola").forEach { vm.addAoUser(AoUser(it, it, "", null)) } }
         rule.onNodeWithText(Strings.CoObs.none).performClick()
+    }
+
+    /** A name typed in before co-observers had to be users is marked, and a tap searches for its user.
+     *  Meanwhile your other names are hidden, so a user you already have shows once, as a hit. */
+    @Test
+    fun tappingANameTypedInBeforeSearchesForItsUser() {
+        val app = rule.activity.application
+        saveCoObsUses(AndroidStorage(app), mapOf("Per Hansen" to 1))
+        val vm = MainViewModel(app)
+        rule.setContent { App(vm) }
+        rule.runOnUiThread { vm.addAoUser(AoUser("Per Hansen", "perh", "Feltbokby", null)) }
+        rule.onNodeWithText(Strings.CoObs.none).performClick()
+        rule.onNodeWithText(Strings.CoObs.unlinked).assertIsDisplayed()
+        rule.onNodeWithText(Strings.CoObs.unlinked).performClick()
+        rule.onNodeWithText(Strings.CoObs.linkPrompt("Per Hansen")).assertIsDisplayed()
+        rule.onNodeWithText("Feltbokby").assertDoesNotExist() // not a real place, so no search hit has it
     }
 
     @Test

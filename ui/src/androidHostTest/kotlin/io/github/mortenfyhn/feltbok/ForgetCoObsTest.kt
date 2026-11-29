@@ -20,7 +20,7 @@ class ForgetCoObsTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         vm = loadedViewModel(p)
-        listOf("Kari", "Ola", "Per").forEach(vm::addCoObs)
+        listOf("Kari", "Ola", "Per").forEach { vm.addAoUser(AoUser(it, it, "")) }
         vm.toggleCoObs("Ola")   // known, but not on this observation
     }
 

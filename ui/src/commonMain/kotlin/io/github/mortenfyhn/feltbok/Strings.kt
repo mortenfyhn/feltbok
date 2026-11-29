@@ -148,7 +148,7 @@ object Strings {
     object CoObs {
         const val title = "Medobservatører"
         fun titleCount(n: Int) = "$title ($n)"   // with anyone switched on: how many, for a big party
-        const val placeholder = "Søk eller skriv navn…"
+        const val placeholder = "Søk etter navn…"
         const val done = "Ferdig"
         const val allOff = "Ingen medobservatører" // the picker's footer: switches everyone off
 
@@ -157,7 +157,8 @@ object Strings {
         const val none = "Ingen medobservatører valgt"
         const val remove = "Slett"   // delete the marked names from the autocomplete list entirely
         fun forgot(n: Int) = "Sletta $n ${if (n == 1) "medobservatør" else "medobservatører"}"
-        fun add(name: String) = "Legg til «$name»"
+        const val unlinked = "Må knyttes til Artsobservasjoner"
+        fun linkPrompt(name: String) = "Hvilken bruker er «$name»?"
         const val searching = "Søker…"   // while the Artsobservasjoner user search runs
     }
 
@@ -168,10 +169,39 @@ object Strings {
         const val now = "Nå"
         const val done = "OK"
         const val noTime = "Uten klokkeslett"
+        const val endBeforeStart = "Sluttid er før starttid"
     }
 
     object Export {
         const val title = "Eksporter"
+
+        // The text export: copy, then paste into the site's import page.
+        const val text = "Eksporter som tekst"
+        const val or = "eller"
+        const val step1 = "Kopier observasjoner"
+        const val copy = "Kopier"
+        const val copied = "Kopiert ✓"
+        const val step2 = "Åpne Artsobservasjoner"
+        const val open = "Åpne"
+        const val step3 = "Lim inn og importer"
+
+        // Ends in <pasteEmphasis, semibold>, the label of the site's button.
+        const val pasteBody = "Lim inn observasjonene og trykk "
+        const val pasteEmphasis = "Importer"
+
+        const val step4 = "Kontroller funn"
+        const val step4Body = "Sjekk at observasjonene vises i Artsobservasjoner"
+        const val step5 = "Slett i appen"
+        const val step5Body = "Når alt er på plass, kan du slette observasjonene i appen"
+        fun clearAll(n: Int) = "Slett alle observasjoner ($n)"
+        const val clearTitle = "Slett alle observasjoner?"
+
+        // Shown instead when the export covered only marked notes (#120): names the count so it's
+        // clear the rest of the list is untouched.
+        fun clearSelected(n: Int) = "Slett $n ${if (n == 1) "observasjon" else "observasjoner"}"
+        fun clearSelectedTitle(n: Int) = "Slett de $n eksporterte observasjonene?"
+        const val clearBody = "Sørg for alt er på plass i Artsobservasjoner!"
+        const val clearConfirm = "Slett"
     }
     object Upload {
         const val info = "Eksporter alle observasjonene i lista til «Kontroller funn» på Artsobservasjoner."
@@ -183,15 +213,10 @@ object Strings {
         fun exportedOf(done: Int, total: Int) = "$done av $total eksportert"
         fun allExported(n: Int) = "✓ $n av $n eksportert"
 
-        // "Prøv igjen", not "Eksporter resten": the app doesn't know whether the problem is gone.
-        fun retry(unsent: Int) = "Prøv igjen ($unsent\u00A0gjenstår)"
         fun clearExported(n: Int) = "Slett eksporterte observasjoner fra appen\u00A0($n)"
         fun rest(n: Int) = "Eksporter resten ($n)"
-        fun again(n: Int) = "Eksporter på nytt ($n)"
-        const val exported = "Eksportert til Artsobservasjoner"
         const val logInFirst = "Logg inn på Artsobservasjoner for å eksportere."
-        fun blocked(n: Int) = if (n == 1) "1 observasjon må rettes:" else "$n observasjoner må rettes:"
-        fun someFailed(n: Int) = if (n == 1) "1 observasjon ble avvist av Artsobservasjoner:" else "$n observasjoner ble avvist av Artsobservasjoner:"
+        fun blocked(n: Int) = if (n == 1) "1 observasjon må rettes før eksport" else "$n observasjoner må rettes før eksport"
         const val logIn = "Logg inn"
         const val openReview = "Åpne «Kontroller funn»"
 
@@ -205,10 +230,12 @@ object Strings {
         fun notForGroup(value: String, group: String) = "«$value» kan ikke brukes på ${group.lowercase()}"
         const val privateTooLong = "Privat kommentar er for lang (maks 254 tegn)"
         const val publicTooLong = "Åpen kommentar er for lang (maks 254 tegn)"
-        const val publicTooLongWithCoObservers = "Åpen kommentar blir for lang (maks 254 tegn) med medobservatørene som ikke er valgt fra brukersøket"
+        fun unlinked(names: List<String>) = "${andList(names.map { "«$it»" })} må knyttes til Artsobservasjoner"
         fun unknownCoObserver(names: List<String>) =
             "${if (names.size == 1) "Brukeren" else "Brukerne"} ${andList(names)} finnes ikke på Artsobservasjoner"
         private fun andList(xs: List<String>) = if (xs.size < 2) xs.joinToString() else xs.dropLast(1).joinToString() + " og " + xs.last()
+
+        const val oddPair = "«I par» krever partall"
 
         /** [p] is [n]'s problem. */
         fun problem(p: UploadProblem, n: Note) = when (p) {
@@ -216,14 +243,11 @@ object Strings {
             UploadProblem.UNKNOWN_AGE -> "Ugyldig alder «${n.age}»"
             UploadProblem.UNKNOWN_SEX -> "Ugyldig kjønn «${n.sex}»"
             UploadProblem.UNKNOWN_ACTIVITY -> "Ugyldig aktivitet «${n.activity}»"
-            UploadProblem.ODD_PAIR -> "«I par» krever partall"
+            UploadProblem.ODD_PAIR -> oddPair
             UploadProblem.FUTURE -> "Datoen er i framtida"
-            UploadProblem.END_BEFORE_START -> "Sluttid er før starttid"
+            UploadProblem.END_BEFORE_START -> Time.endBeforeStart
         }
 
-        /** The public comment with co-observers who aren't users added, since they can't be linked. */
-        fun withCoObservers(comment: String, names: List<String>) =
-            listOf(comment.trim(), "Medobservatør: ${names.joinToString()}").filter { it.isNotEmpty() }.joinToString(". ")
         fun failed(r: HttpResult) = Sync.failed(r)
 
         /** Why an export stopped after it had started sending. */

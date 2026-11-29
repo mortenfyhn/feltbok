@@ -104,14 +104,11 @@ class UploadFlowTest {
     }
 
     @Test
-    fun aTooLongCommentSaysWhichAndWhetherTheCoObserversMadeIt() {
+    fun aTooLongCommentSaysWhich() {
         val long = "x".repeat(250)
         fun problem(n: Note) = (upload(platform(), listOf(n)).first as UploadResult.Blocked).problems.values.single()
         assertEquals(Strings.Upload.privateTooLong, problem(note(1, { it.copy(privateComment = long + "xxxxx") })))
         assertEquals(Strings.Upload.publicTooLong, problem(note(1, { it.copy(publicComment = long + "xxxxx") })))
-        // A user picked from the search is linked by id, so only the typed-in name counts.
-        val n = note(1, { it.copy(publicComment = long, coObservers = listOf("kari", "Per Hansen")) })
-        assertEquals(Strings.Upload.publicTooLongWithCoObservers, problem(n))
     }
 
     @Test
@@ -155,12 +152,18 @@ class UploadFlowTest {
     }
 
     @Test
-    fun observersAreTheReporterAndTheUsersAndTheRestGoInTheComment() {
+    fun observersAreTheReporterAndTheUsers() {
         val p = platform()
-        val _ = upload(p, listOf(note(1, { it.copy(coObservers = listOf("kari", "Per Hansen"), publicComment = "Fin") })))
+        val _ = upload(p, listOf(note(1, { it.copy(coObservers = listOf("kari"), publicComment = "Fin") })))
         val body = p.posts.single().second
         assertTrue(body, "\"observerIds\":[58758,7]" in body)
-        assertTrue(body, "\"comment\":\"Fin. Medobservatør: Per Hansen\"" in body)
+        assertTrue(body, "\"comment\":\"Fin\"" in body)
+    }
+
+    @Test
+    fun aNameTypedInBeforeTheUserSearchBlocksTheNote() {
+        val (r, _) = upload(platform(), listOf(note(1, { it.copy(coObservers = listOf("kari", "Per Hansen")) })))
+        assertEquals(mapOf(1L to Strings.Upload.unlinked(listOf("Per Hansen"))), (r as UploadResult.Blocked).problems)
     }
 
     @Test

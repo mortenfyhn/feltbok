@@ -55,7 +55,7 @@ class KeyboardFlowTest {
     @Test
     fun coObserverPickerHidesSlaAvAlleWhileTyping() {
         val vm = start()
-        rule.runOnUiThread { vm.addCoObs("Kari") }
+        rule.runOnUiThread { vm.addAoUser(AoUser("Kari", "kari", "", null)) }
         rule.onNodeWithText(Strings.CoObs.none).performClick()
         rule.onNodeWithText(Strings.CoObs.allOff).assertExists()
 

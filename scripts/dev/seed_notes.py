@@ -18,8 +18,8 @@
    day and multi-day). To keep import errors meaningful, real inputs the site validates are used:
    localities are **real, globally-unique public localities** (unique across the whole country, so
    they resolve to the public locality even without kommune-scoping the import — no "matchet flere
-   allmenne lokaliteter"), co-observers are **real registered users** (made-up or ambiguous names
-   fail to resolve), and an "I par" row uses an even count (the site requires partall).
+   allmenne lokaliteter"), co-observers are **real registered users**, stored by brukeralias as
+   the user search picks them, and an "I par" row uses an even count (the site requires partall).
    `INVALID_ROWS` add one note per export error line, all on one day. Export once to see them,
    delete that day (and the future-dated note), then export again: the rest should go in with
    **no errors**, so any error is a real signal worth chasing.
@@ -36,9 +36,10 @@ Activities/ages/sexes must be exact values from the app's Norwegian Country voca
 import rejects the row. Run via `just seed`, or `python scripts/dev/seed_notes.py` to inspect
 the JSON (add `--why` to instead print each row's purpose).
 
-The 100-user crowd's brukeraliases are looked up on Artsobservasjoner on the first run and cached
+The co-observers' names and places are looked up on Artsobservasjoner on the first run and cached
 in the gitignored `coobs-cache.json` next to this script, so the repo doesn't carry a scraped user
-directory. Delete the cache to look them up again.
+directory. Delete the cache to look them up again. `--users FILE` writes them as the app saves
+users picked from the search, so the notes show names and export as linked users.
 """
 
 import csv
@@ -153,27 +154,27 @@ SITE_IDS = {
     "Austrått": "354419",
 }
 
-# Real registered Artsobservasjoner users, so the paste-import links co-observers instead of
-# failing on unknown/ambiguous names. PARTY is reused across rows for the sticky-følget look (#128);
-# CROWD is a 12-name group that stresses the "+N" badge and the 10+ Medobservatør export columns.
-# (Names that resolve to several users — e.g. "Monica Esbensen" — fail as ambiguous, so aren't used.)
-# A user picked from the co-observer search is stored by brukeralias instead, which links even when
-# the name is shared: Ibe55 is the Inge Berg whose import first failed (the other one is Pingu).
-PARTY = ["Kristin Bøkestad", "Christian Sjødin"]
+# Real registered Artsobservasjoner users, by brukeralias as the co-observer search stores them.
+# PARTY is reused across rows for the sticky-følget look (#128); CROWD is a 12-name group that
+# stresses the "+N" badge. The names in the comments are what the app shows.
+PARTY = ["Kristin78", "CAS66"]  # Kristin Bøkestad, Christian Sjødin
 CROWD = [
-    "Hanna Tomasgård Olstad",
-    "Helge Olav Otterstad",
-    "Kjersti Nes",
-    "Hilde K Nilsen",
-    "Johannes Borgfjord",
-    "Marit Stormoen",
-    "Line Karlsen",
-    "Ida Aasland",
-    "Anders Bratlie",
-    "Linda Jakobsen",
-    "Mari Myrebøe",
-    "John Thomas Renå",
+    "hanna_olstad",  # Hanna Tomasgård Olstad
+    "Hootters",  # Helge Olav Otterstad
+    "Mezua",  # Kjersti Nes
+    "Hildepia",  # Hilde K Nilsen
+    "Knutshovde116",  # Johannes Borgfjord
+    "maritstorm",  # Marit Stormoen
+    "Linemaria81",  # Line Karlsen
+    "Ida_Wood",  # Ida Aasland
+    "Anfers",  # Anders Bratlie
+    "LindaJ-78",  # Linda Jakobsen
+    "marimy",  # Mari Myrebøe
+    "Johren",  # John Thomas Renå
 ]
+HEGE = "Hegbjo"  # Hege Bjotveit
+EIVIND = "lunefugl"  # Eivind Bering
+GRO = "Groeva"  # Gro Tång
 
 
 def note(
@@ -294,7 +295,7 @@ ROWS = [
         "Trekkende",
         "Ilabekken",
         pub="To voksne med unger",
-        coobs=["Hege Bjotveit"],
+        coobs=[HEGE],
     ),
     note(
         "hunnfarget symbol, long locality (ellipsizes), private comment, solo",
@@ -328,7 +329,7 @@ ROWS = [
         "Stasjonær",
         "Estenstaddammen",
         unc=True,
-        coobs=["Eivind Bering", "Ibe55"],
+        coobs=[EIVIND],
     ),
     note(
         "baseline: no age/sex/activity/co-observers at all",
@@ -351,7 +352,7 @@ ROWS = [
         "Baklidammen",
         pub="sang i to strofer",
         dur_min=90,
-        coobs=["Gro Tång"],
+        coobs=[GRO],
     ),
     note(
         "brand-new spot: exports coordinates + 1 m radius (mints a private locality on import)",
@@ -442,7 +443,7 @@ ROWS = [
         pub="Uvanlig langt nord",
         priv="Fotografert",
         unc=True,
-        coobs=["Kristin Bøkestad"],
+        coobs=[PARTY[0]],
     ),
     note(
         "worst case: everything + a really long locality name",
@@ -470,7 +471,7 @@ ROWS = [
         pub="Sang fra busk",
         priv="Samme som i fjor?",
         unc=True,
-        coobs=PARTY + ["Hege Bjotveit"],
+        coobs=PARTY + [HEGE],
     ),
     note(
         "ordinary row, another long red-listed name",
@@ -482,7 +483,7 @@ ROWS = [
         "Sang/spill, ikke hekking",
         "Devlebukta",
         pub="Snerpende sang",
-        coobs=["Eivind Bering"],
+        coobs=[EIVIND],
     ),
     note(
         "ordinary row, private comment only",
@@ -504,7 +505,7 @@ ROWS = [
         "I par",
         "Næringssøkende",
         "Være",
-        coobs=["Gro Tång"],
+        coobs=[GRO],
     ),
     note(
         "plainest row: count + activity only",
@@ -733,7 +734,7 @@ INVALID_ROWS = [
         pub=LONG_COMMENT,
     ),
     note(
-        "public comment that only goes over the limit with a typed-in co-observer added to it",
+        "name typed in before the user search: '«Gro Tång» må knyttes til Artsobservasjoner'",
         BAD_DAY + 10,
         KRAAKE,
         1,
@@ -741,8 +742,19 @@ INVALID_ROWS = [
         "",
         "",
         "Ilsvika",
-        pub="x" * 245,
-        coobs=["Ola Testesen"],
+        coobs=["Gro Tång"],
+    ),
+    note(
+        "brukeralias typed in before the user search, not linked: '«Ibe55» må knyttes …'"
+        " (the name search can't find it; Inge Berg has a namesake)",
+        BAD_DAY + 12,
+        KRAAKE,
+        1,
+        "",
+        "",
+        "",
+        "Ilsvika",
+        coobs=["Ibe55"],
     ),
     note(
         "date in the future (shows under its own day, at the top): 'Datoen er i framtida'",
@@ -815,6 +827,33 @@ def fetch_users(n):
         if len(users) >= n:
             return users[:n]
     sys.exit(f"Only found {len(users)} of {n} co-observer users")
+
+
+def users_by_alias(aliases):
+    """The users with these brukeraliases, as [cached_users] gives them. Cached in the same file."""
+    users = json.loads(ALIAS_CACHE.read_text()) if ALIAS_CACHE.exists() else []
+    known = {u["alias"] for u in users}
+    for alias in aliases:
+        if alias in known:
+            continue
+        url = (
+            "https://mobil.artsobservasjoner.no/core/Users/ByUserAlias?"
+            + urllib.parse.urlencode({"userAlias": alias})
+        )
+        req = urllib.request.Request(url, headers={"X-CSRF": "1"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            u = json.load(r)
+        users.append(
+            {
+                "name": u["name"].strip(),
+                "alias": u["userAlias"],
+                "city": (u.get("city") or "").strip(),
+                "id": u["id"],
+            }
+        )
+        known.add(alias)
+    ALIAS_CACHE.write_text(json.dumps(users, ensure_ascii=False))
+    return [u for u in users if u["alias"] in set(aliases)]
 
 
 def big_crowd_row():
@@ -898,8 +937,11 @@ if __name__ == "__main__":
         # Single-line JSON: `adb shell`'s PTY would translate embedded newlines, so keep it newline-free.
         rows = ROWS + INVALID_ROWS + [big_crowd_row()]
         print(json.dumps(build(int(time.time() * 1000), rows), ensure_ascii=False))
-        # --users FILE: the 100-user row's co-observers, as the app saves users picked from the
-        # search (coobs_users.json), so they upload as linked users rather than as free text.
+        # --users FILE: the linked co-observers, as the app saves users picked from the search
+        # (coobs_users.json). INVALID_ROWS' are left out: they stand for names typed in before.
         if "--users" in sys.argv:
             out = Path(sys.argv[sys.argv.index("--users") + 1])
-            out.write_text(json.dumps(cached_users(100), ensure_ascii=False))
+            named = sorted({c for r in ROWS for c in r["coobs"]})
+            users = cached_users(100)
+            users += [u for u in users_by_alias(named) if u not in users]
+            out.write_text(json.dumps(users, ensure_ascii=False))
