@@ -20,8 +20,11 @@ class FakePlatform : Platform {
 
     /** What the fake location source reports as [LocationSource.off]. */
     val locationOff = MutableStateFlow(false)
+
+    /** What the fake location source reports as [LocationSource.fix]. */
+    val gps = MutableStateFlow<GpsFix?>(null)
     override val location = object : LocationSource {
-        override val fix = MutableStateFlow<GpsFix?>(null)
+        override val fix = gps
         override val off = locationOff
         override fun start() = Unit
         override fun stop() = Unit
