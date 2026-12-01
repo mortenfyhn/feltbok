@@ -152,7 +152,6 @@ data class SiteRow(
  *  already-loaded list), since a parent can lie outside the box. Mirrors build_sites.py. */
 fun parsePublicSites(rows: List<SiteRow>, knownName: (String) -> String?): List<Locality> {
     val names = rows.associate { it.id to it.name }
-    val supers = rows.mapNotNull { it.parentId }.toSet()
     // A site on the edge between two requested boxes comes back in both.
     return rows.filter { !it.isPrivate && !it.lat.isNaN() && !it.lon.isNaN() }.distinctBy { it.id }.map { r ->
         Locality(
@@ -163,7 +162,7 @@ fun parsePublicSites(rows: List<SiteRow>, knownName: (String) -> String?): List<
             lat = r.lat, lon = r.lon,
             observers = 0, radius = r.radius,
             polygon = r.polygon,
-            isSuper = r.id in supers,
+            isSuper = r.parentId == null,
         )
     }
 }

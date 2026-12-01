@@ -17,7 +17,11 @@ class SiteFetchTest {
           {"id":3,"name":"Orphan","latitude":59.92,"longitude":10.72,"isPrivate":false,"accuracy":0,
            "municipalityName":"Oslo","parentSiteId":99,"isPolygon":false,"polygonCoordinates":null},
           {"id":4,"name":"Someone's own","latitude":59.93,"longitude":10.73,"isPrivate":true,
-           "parentSiteId":null,"isPolygon":false,"polygonCoordinates":null}
+           "parentSiteId":null,"isPolygon":false,"polygonCoordinates":null},
+          {"id":5,"name":"Lone","latitude":59.94,"longitude":10.74,"isPrivate":false,"accuracy":0,
+           "municipalityName":"Oslo","parentSiteId":null,"isPolygon":false,"polygonCoordinates":null},
+          {"id":6,"name":"Grandchild","latitude":59.95,"longitude":10.75,"isPrivate":false,"accuracy":0,
+           "municipalityName":"Oslo","parentSiteId":2,"isPolygon":false,"polygonCoordinates":null}
         ]
     """.trimIndent()
 
@@ -26,10 +30,11 @@ class SiteFetchTest {
         // Private rows are strangers' own sites and must never be shown or stored. A parent outside
         // the box is looked up in the already-loaded list.
         val sites = parsePublicSites(siteRows(json)) { if (it == "99") "Known" else null }.associateBy { it.id }
-        assertEquals(setOf("1", "2", "3"), sites.keys)
+        assertEquals(setOf("1", "2", "3", "5", "6"), sites.keys)
         assertEquals("Parent", sites.getValue("2").hovedlokalitet)
         assertEquals("Known", sites.getValue("3").hovedlokalitet)
-        assertTrue("named as a parent => super", sites.getValue("1").isSuper)
+        // Dark green iff top-level, as Artsobservasjoner draws it, whether or not it has children.
+        assertEquals(setOf("1", "5"), sites.values.filter { it.isSuper }.map { it.id }.toSet())
         val child = sites.getValue("2")
         assertEquals(20.0, child.radius, 1e-9)
         assertEquals("lat first", 59.90, child.polygon[0][0], 1e-9)

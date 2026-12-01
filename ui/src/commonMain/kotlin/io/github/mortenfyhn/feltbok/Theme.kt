@@ -64,7 +64,7 @@ object MapPalette {
     const val GreenFillPale = 0x1E3C8C28L     // big ones, so they don't dominate
     const val GreenStroke = 0xFF2E7D32L
 
-    // Public superlocality (has sublocalities) — same green hue as a normal locality but clearly
+    // Public top-level locality (no parent) — same green hue as a normal locality but clearly
     // darker, the way artsobs marks supers (bright vs deep green on the same hue, not a new hue).
     const val SuperFill = 0x55235015L
     const val SuperFillPale = 0x1E235015L
