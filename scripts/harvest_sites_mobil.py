@@ -41,7 +41,6 @@ import requests
 
 HOST = "mobil.artsobservasjoner.no"
 URL = f"https://{HOST}/core/Sites/ByBoundingBox"
-USER_URL = f"https://{HOST}/bff/user"  # 200 when logged in, else 401
 # Where the raw rows are written (kept out of the repo - it's large). Override with
 # FELTBOK_DATA_DIR; pass --out to point at a specific file.
 DATA_DIR = os.environ.get(
@@ -116,10 +115,10 @@ def load_cookies(session, path):
 
 def logged_in(session):
     # An expired or missing cookie doesn't fail ByBoundingBox, it just answers as logged out.
-    try:
-        return session.get(USER_URL, timeout=30).status_code == 200
-    except requests.RequestException:
-        return False
+    # /bff/user can still say 200 then (seen 2026-11-30), so probe a dense box in Oslo
+    # instead: logged out, it is almost all other users' private sites.
+    rows = fetch(session, *merc(10.6, 59.85), *merc(10.9, 60.0))
+    return bool(rows) and sum(r["isPrivate"] for r in rows) < len(rows) / 2
 
 
 def fetch(session, mx0, my0, mx1, my1, tries=4):
