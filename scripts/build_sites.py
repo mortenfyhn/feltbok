@@ -70,9 +70,6 @@ def rows_from_mobil(raw, overrides):
     # parentSiteId -> parent name. Unquoted: a couple of names come URL-encoded from the
     # registry ("Kaffiskj%C3%A6ret").
     names = {r["id"]: unquote(r["name"] or "") for r in raw}
-    # A site is a superlocality (has sublocalities) iff some other site names it as parent.
-    # Derived from the FULL harvest, so a public super with only private children still counts.
-    supers = {r["parentSiteId"] for r in raw if r.get("parentSiteId")}
     out = []
     for r in raw:
         public = overrides.get(str(r["id"]), "0" if r["isPrivate"] else "1")
@@ -108,7 +105,8 @@ def rows_from_mobil(raw, overrides):
                 "geometry": geom,
                 "public": "1",
                 "mine": "0",  # public build never ships privates; mine comes from ByUser sync
-                "super": "1" if r["id"] in supers else "0",
+                # Top-level, as Artsobservasjoner draws it ("Hovedlokalitet"), with or without sublocalities.
+                "super": "0" if r.get("parentSiteId") else "1",
             }
         )
     return out

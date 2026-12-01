@@ -299,7 +299,8 @@ picked by hand stays, with "GPS er av" under it. Switching location back on take
 
 Tapping the locality field (or the status strip) opens a map of the registered localities over
 OpenStreetMap tiles. Each locality is a filled green disk at its real radius
-(polygons trace their real outline; superlocalities are a deeper green), and the selected one is
+(polygons trace their real outline; top-level localities, those without a
+parent, are a deeper green, as on Artsobservasjoner), and the selected one is
 highlighted; far-out views hide the smallest ones so the map doesn't clutter.
 
 The map opens centred on the locality the observation already has, however far that is from your

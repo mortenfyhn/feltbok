@@ -22,7 +22,7 @@ data class Locality(
     val polygon: List<DoubleArray> = emptyList(), // real footprint as [lat,lon] vertices, when it is an area
     val public: Boolean = true, // an allmenn (public) locality, vs one of the user's own
     val mine: Boolean = false, // the user's own custom locality (private to them; links by bare name)
-    val isSuper: Boolean = false, // a superlocality (has sublocalities) - drawn in a deeper green
+    val isSuper: Boolean = false, // top-level (no parent), as Artsobservasjoner draws it - a deeper green
     val newLoc: Boolean = false,  // a brand-new spot the user just placed - exported WITH coords to mint it
 ) {
     // The bounds are computed up front, not `by lazy`: the map reads them for every locality on
