@@ -34,19 +34,15 @@ not a one-off tap-through.
   130% text** (3-button navigation). It fails on text that's cut off, overlapping or broken
   mid-word, anything tappable under the navigation bar, and a dialog as wide as the screen. It
   saves a screenshot of each step on the device.
+- `MapTapTest` (`just itest`) taps the Android picker map and checks which locality it picks:
+  zoomed out and in, in a **dense cluster**, inside and well outside a **polygon**, a locality
+  **too big to tap** zoomed in with a smaller one inside it, a near miss outside a **circle's
+  edge**, and a **new spot** after Lagre.
 - `just upgrade-test` (device; also a `release.sh` pre-flight): builds the last release, enters
   notes, a deleted note, a co-observer and a name-language setting through its UI, installs this
   build over it, and checks the app still shows them all.
 
 ## Hand-test these — automation can't (or doesn't yet)
-
-**Map locality tap-gating** *(the top risk — pixel/projection-bound, deliberately left manual)*
-- Pick a locality **zoomed out** and **zoomed in** — the right one selects each time.
-- In a **dense cluster**, the tap lands on the intended locality, not a neighbour.
-- **Polygon** localities: a tap inside selects it; a tap well outside its footprint does **not**.
-- A large locality stays selectable when it (nearly) fills the screen, but a zoomed-in tap doesn't
-  grab a huge one you're only skimming the edge of.
-- **Create a new spot** (＋): after Lagre it's highlighted on the map, and tapping it picks it.
 
 **GPS-dependent behaviour** *(`GpsWalkTest` covers sticking and re-snapping, not the status strip's text)*
 - Status strip shows the nearest locality + distance once GPS settles; "du er her" within range.
@@ -91,7 +87,7 @@ host tests use a fake server)*
 
 **Other interaction bits** *(what's left after the itest wiring layer — see above)*
 - Search names with **å/æ/ø** return the expected birds.
-- A tap just outside a circle's edge selects it. A map fling starts moving right away.
+- A map fling starts moving right away.
 - Copy an observation → the locality picker **centres on that observation's own locality** (#91-era).
   The tests only get as far as "the copy kept the locality": `pickerCamera` is unit-tested, but the
   map is an AndroidView, so where it actually centred never reaches the semantics tree.
