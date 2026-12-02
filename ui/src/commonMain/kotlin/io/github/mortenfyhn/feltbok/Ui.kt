@@ -132,7 +132,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -716,11 +718,51 @@ private fun statusColor(code: String, cs: ColorScheme): Color = when {
     else -> cs.onSurfaceVariant   // LO/NK (and any unknown)
 }
 
+/** A species' [name], red-list [status] and [secondary] name as one text. A name that fits on one
+ *  line keeps the secondary name beside it. A longer one wraps to at most [maxLines] lines, and the
+ *  secondary name follows on its last line. Only the secondary name gets cut, and it's left out
+ *  when less than a few letters of it would show. */
 @Composable
-private fun StatusBadge(code: String) {
-    if (code.isBlank()) return
-    Text(code, color = statusColor(code, MaterialTheme.colorScheme), fontWeight = FontWeight.Bold,
-        fontSize = 11.sp, letterSpacing = 0.5.sp, modifier = Modifier.padding(start = 6.dp))
+private fun SpeciesName(name: String, nameLang: Lang, status: String, secondary: String?, secondaryLang: Lang, maxLines: Int) {
+    val cs = MaterialTheme.colorScheme
+    // Hyphenated only where a word is wider than the whole line: Android moves a word down whole when it fits.
+    val style = LocalTextStyle.current.copy(
+        fontWeight = FontWeight.Medium, hyphens = Hyphens.Auto, localeList = LocaleList(localeOf(nameLang)),
+    )
+    val head = buildAnnotatedString {
+        withStyle(SpanStyle(fontStyle = italicFor(nameLang))) { append(name) }
+        if (status.isNotBlank()) {
+            withStyle(SpanStyle(color = statusColor(status, cs), fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 0.5.sp)) {
+                append("  $status")
+            }
+        }
+    }
+    fun tail(s: String) = buildAnnotatedString {
+        withStyle(SpanStyle(color = cs.onSurfaceVariant, fontWeight = FontWeight.Normal, fontStyle = italicFor(secondaryLang),
+            fontSize = 13.sp, localeList = LocaleList(localeOf(secondaryLang)))) { append("  $s") }
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val w = constraints.maxWidth
+        val (text, lines, cut) = remember(head, secondary, style, w) {
+            val h = measurer.measure(head, style, constraints = Constraints(maxWidth = w))
+            val lines = h.lineCount.coerceAtMost(maxLines)
+            val room = w - h.getLineRight(lines - 1)
+            val shown = secondary?.takeIf { room >= measurer.measure(tail(it.take(3) + "…"), style).size.width }
+            Triple(if (shown == null) head else head + tail(shown), lines, h.lineCount > maxLines)
+        }
+        // Android keeps a hyphenated line's hyphen after the "…" it cuts the line with.
+        Text(text, style = if (cut) style.copy(hyphens = Hyphens.None) else style, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun italicFor(lang: Lang) = if (lang == Lang.LATIN) FontStyle.Italic else FontStyle.Normal
+
+/** For hyphenation: Android has patterns for all three. */
+private fun localeOf(lang: Lang) = when (lang) {
+    Lang.NORSK -> "nb"
+    Lang.SVENSK -> "sv"
+    Lang.LATIN -> "la"
 }
 
 // An "i" badge marking a note that carries a comment, like Artsobservasjoner: blue for a public
@@ -1007,19 +1049,10 @@ fun SearchScreen(vm: MainViewModel) {
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(vm.primaryName(s), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontStyle = if (vm.langPrefs.primary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal)
-                    StatusBadge(s.status)
                     // Secondary name in the user's chosen secondary language (#155); Latin is italic
                     // (scientific convention), a common name is not.
                     val secondary = vm.secondaryName(s)
-                    if (secondary != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(secondary, color = cs.onSurfaceVariant,
-                            fontStyle = if (vm.langPrefs.secondary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal,
-                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f))
-                    }
+                    SpeciesName(vm.primaryName(s), vm.langPrefs.primary, s.status, secondary, vm.langPrefs.secondary, maxLines = 2)
                 }
                 HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
             }
@@ -1572,18 +1605,11 @@ fun DetailScreen(vm: MainViewModel) {
                 if (batch && vm.dSpecies.isBlank()) {
                     BatchHint(vm.batchPreview { it.species })
                 } else {
-                    // Common name keeps its full width; the latin is what gets ellipsized when tight.
                     val disp = vm.nameForLatin(vm.dLatin, vm.dSpecies)
-                    Text(disp + if (vm.dUncertain && disp.isNotBlank()) "?" else "",
-                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontStyle = if (vm.langPrefs.primary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal)
-                    // The chosen secondary name underneath (like the search results); Latin is italic.
+                    // The chosen secondary name beside it (like the search results); Latin is italic.
                     val secondary = vm.secondaryNameForLatin(vm.dLatin)
-                    if (secondary != null)
-                        Text("  $secondary", color = cs.onSurfaceVariant,
-                            fontStyle = if (vm.langPrefs.secondary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal,
-                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false))
+                    SpeciesName(disp + if (vm.dUncertain && disp.isNotBlank()) "?" else "", vm.langPrefs.primary, "",
+                        secondary, vm.langPrefs.secondary, maxLines = 3)
                 }
             }
             // Uncertain species determination -> "Usikker artsbestemming" on export (shows as "Vipe?").
