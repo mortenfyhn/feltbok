@@ -132,6 +132,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -2014,15 +2015,23 @@ private fun FieldRow(
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
         .let { if (surface) it.background(cs.surface) else it }
         .padding(horizontal = 16.dp, vertical = 10.dp)
+    val measurer = rememberTextMeasurer()
+    val labelStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+    val density = LocalDensity.current
+    // Wide enough for the label's longest word, so it never breaks mid-word ("kommenta/r").
+    val longestWord = remember(label, labelStyle, density) {
+        label?.split(' ')?.maxOf { measurer.measure(it, labelStyle, softWrap = false).size.width }
+            ?.let { with(density) { it.toDp() } } ?: 0.dp
+    }
     BoxWithConstraints(base) {
-        val labelMax = maxWidth * 0.4f
+        val labelMax = maxOf(maxWidth * 0.4f, longestWord)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (label != null) {
                 // widthIn(min) not a fixed width: short labels still align at 84dp, but a long one (e.g.
                 // "Medobservatører") takes the width it needs on one line instead of wrapping to two.
                 // Up to 40% of the row, though: past that it wraps rather than squeeze the value
                 // into breaking mid-word (large text on a narrow phone, "Vitenska/pelig", #198).
-                Text(label, color = cs.onSurfaceVariant, fontSize = 14.sp, maxLines = 2,
+                Text(label, color = cs.onSurfaceVariant, style = labelStyle, maxLines = 2,
                     modifier = Modifier.widthIn(min = 84.dp, max = labelMax))
                 Spacer(Modifier.width(12.dp))
             }
