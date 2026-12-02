@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 
 /**
  * The core add-observation loop, driven through the real screens on the minified releaseTest
@@ -36,9 +37,13 @@ class AddObservationFlowTest {
     @get:Rule(order = 1)
     val rule = createComposeRule()
 
-    // Save hides while the keyboard is up, and the keyboard is still closing after the search.
+    // The search's keyboard is still closing over Lagre, and a tap on Lagre under it is lost. Its
+    // visible part is as tall as the button once the keyboard is gone.
     private fun clickSave() {
-        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(Strings.Detail.save).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithText(Strings.Detail.save).fetchSemanticsNodes().singleOrNull()
+                ?.let { it.boundsInRoot.height.roundToInt() == it.size.height } == true
+        }
         rule.onNodeWithText(Strings.Detail.save).performClick()
     }
 
@@ -59,9 +64,9 @@ class AddObservationFlowTest {
         // row's "kjøttmeis" - otherwise onNodeWithText would match both. Results are debounced.
         rule.onNode(hasSetTextAction()).performTextInput("kjøttmei")
         rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("kjøttmeis").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("kjøttmeis", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithText("kjøttmeis").performClick()
+        rule.onNodeWithText("kjøttmeis", substring = true).performClick()
 
         // Detail screen: Save is disabled without a locality. Seed one (see class note).
         rule.runOnUiThread { vm.pickLocality(vm.createNewLocality(63.43, 10.39, 100, "Testlokalitet")) }

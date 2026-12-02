@@ -4,6 +4,9 @@
 
 ## Neste utgivelse
 
+- «Endre observasjon» og medobservatørlista blir der du var når tastaturet lukkes, også med stor tekst.
+- Lange artsnavn brytes over flere linjer i stedet for å bli kutta.
+- Ymse småforbedringer for stor tekst og TalkBack.
 - Oppdaterte allmenne lokaliteter (1049 nye). Mørkegrønt følger nå Artsobservasjoner: alle hovedlokaliteter, ikke bare de med underlokaliteter.
 - Med stor tekst får skjermtitler egen linje når de ikke får plass, og navna på kartet blir større på Android.
 - Medobservatører velges blant brukerne på Artsobservasjoner. Navn du har skrevet inn før, knytter du til riktig bruker med ett trykk.

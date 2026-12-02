@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -114,10 +115,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -132,6 +135,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -172,7 +178,8 @@ fun ListScreen(vm: MainViewModel, listState: LazyListState) {
             // Selection mode's action bar overlays the status strip at its exact size (matchParentSize),
             // so entering/leaving selection never resizes the strip and the list stays put (#120).
             Box {
-                StatusStrip(vm)
+                // Covered by the selection bar, so hidden from TalkBack too.
+                Box(if (selecting) Modifier.clearAndSetSemantics {} else Modifier) { StatusStrip(vm) }
                 if (selecting) SelectionBar(vm, onEdit = { vm.startBatchEdit() }, Modifier.matchParentSize())
             }
             // The list area holds the notes (or the empty hint) and the floating + button.
@@ -301,10 +308,10 @@ fun ListScreen(vm: MainViewModel, listState: LazyListState) {
                         // Always visible, even with nothing deleted (#153) - so the papirkurv is
                         // discoverable before you first need it.
                         Text(Strings.Archive.title, color = cs.primary, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                            maxLines = 1, modifier = Modifier.clickable { vm.openArchive() }.padding(horizontal = 14.dp, vertical = 10.dp))
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { vm.openArchive() }.padding(horizontal = 14.dp, vertical = 10.dp))
                         Spacer(Modifier.weight(1f))
                         Text(Strings.Notes.feedback, color = cs.primary, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                            maxLines = 1, modifier = Modifier.clickable { showFeedback = true }.padding(horizontal = 14.dp, vertical = 10.dp))
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { showFeedback = true }.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
                     Text(AppInfo.gitVersion, color = cs.onSurfaceVariant.copy(alpha = 0.6f),
                         fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
@@ -715,11 +722,51 @@ private fun statusColor(code: String, cs: ColorScheme): Color = when {
     else -> cs.onSurfaceVariant   // LO/NK (and any unknown)
 }
 
+/** A species' [name], red-list [status] and [secondary] name as one text. A name that fits on one
+ *  line keeps the secondary name beside it. A longer one wraps to at most [maxLines] lines, and the
+ *  secondary name follows on its last line. Only the secondary name gets cut, and it's left out
+ *  when less than a few letters of it would show. */
 @Composable
-private fun StatusBadge(code: String) {
-    if (code.isBlank()) return
-    Text(code, color = statusColor(code, MaterialTheme.colorScheme), fontWeight = FontWeight.Bold,
-        fontSize = 11.sp, letterSpacing = 0.5.sp, modifier = Modifier.padding(start = 6.dp))
+private fun SpeciesName(name: String, nameLang: Lang, status: String, secondary: String?, secondaryLang: Lang, maxLines: Int) {
+    val cs = MaterialTheme.colorScheme
+    // Hyphenated only where a word is wider than the whole line: Android moves a word down whole when it fits.
+    val style = LocalTextStyle.current.copy(
+        fontWeight = FontWeight.Medium, hyphens = Hyphens.Auto, localeList = LocaleList(localeOf(nameLang)),
+    )
+    val head = buildAnnotatedString {
+        withStyle(SpanStyle(fontStyle = italicFor(nameLang))) { append(name) }
+        if (status.isNotBlank()) {
+            withStyle(SpanStyle(color = statusColor(status, cs), fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 0.5.sp)) {
+                append("  $status")
+            }
+        }
+    }
+    fun tail(s: String) = buildAnnotatedString {
+        withStyle(SpanStyle(color = cs.onSurfaceVariant, fontWeight = FontWeight.Normal, fontStyle = italicFor(secondaryLang),
+            fontSize = 13.sp, localeList = LocaleList(localeOf(secondaryLang)))) { append("  $s") }
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val w = constraints.maxWidth
+        val (text, lines, cut) = remember(head, secondary, style, w) {
+            val h = measurer.measure(head, style, constraints = Constraints(maxWidth = w))
+            val lines = h.lineCount.coerceAtMost(maxLines)
+            val room = w - h.getLineRight(lines - 1)
+            val shown = secondary?.takeIf { room >= measurer.measure(tail(it.take(3) + "…"), style).size.width }
+            Triple(if (shown == null) head else head + tail(shown), lines, h.lineCount > maxLines)
+        }
+        // Android keeps a hyphenated line's hyphen after the "…" it cuts the line with.
+        Text(text, style = if (cut) style.copy(hyphens = Hyphens.None) else style, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun italicFor(lang: Lang) = if (lang == Lang.LATIN) FontStyle.Italic else FontStyle.Normal
+
+/** For hyphenation: Android has patterns for all three. */
+private fun localeOf(lang: Lang) = when (lang) {
+    Lang.NORSK -> "nb"
+    Lang.SVENSK -> "sv"
+    Lang.LATIN -> "la"
 }
 
 // An "i" badge marking a note that carries a comment, like Artsobservasjoner: blue for a public
@@ -1006,19 +1053,10 @@ fun SearchScreen(vm: MainViewModel) {
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(vm.primaryName(s), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontStyle = if (vm.langPrefs.primary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal)
-                    StatusBadge(s.status)
                     // Secondary name in the user's chosen secondary language (#155); Latin is italic
                     // (scientific convention), a common name is not.
                     val secondary = vm.secondaryName(s)
-                    if (secondary != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(secondary, color = cs.onSurfaceVariant,
-                            fontStyle = if (vm.langPrefs.secondary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal,
-                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f))
-                    }
+                    SpeciesName(vm.primaryName(s), vm.langPrefs.primary, s.status, secondary, vm.langPrefs.secondary, maxLines = 2)
                 }
                 HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
             }
@@ -1083,7 +1121,7 @@ fun CoObserverScreen(vm: MainViewModel) {
     // Everything's live on the draft, so there's nothing to cancel: Ferdig, Back and system Back all
     // just return. Only users from the search can be added: the export links co-observers by user.
     fun done() = vm.closeCoObs()
-    Column(Modifier.fillMaxSize().bottomInsetPadding()) {
+    Column(Modifier.fillMaxSize()) {
         if (marking) ScreenHeader(
             Strings.Notes.selected(marked.size),
             onCancel = { marked.clear() },
@@ -1164,18 +1202,17 @@ fun CoObserverScreen(vm: MainViewModel) {
         // Switching everyone off ("I'm alone now") is a rare housekeeping action, not the screen's
         // confirm - so it sits at the bottom, out of the top-right "confirm" spot. An outlined button
         // so it reads as one (#191); "Slå av" so it reads as acting on the switches, not deleting.
-        // Hidden while the keyboard is up: you're typing a name then, and it'd ride up above the keys.
         // Greyed out rather than hidden with nobody on, so the list doesn't jump when you switch off
         // the last one.
-        val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        if (!marking && !keyboardOpen && vm.coObserverOptions().isNotEmpty()) {
-            HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
-            Box(Modifier.fillMaxWidth().background(cs.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                OutlinedButton(onClick = { vm.clearCoObs() }, enabled = vm.dCoObs.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        if (!marking && vm.coObserverOptions().isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(cs.surface).underKeyboard()) {
+                HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
+                OutlinedButton(onClick = { vm.clearCoObs() }, enabled = vm.dCoObs.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(Strings.CoObs.allOff)
                 }
             }
-        }
+        } else Spacer(Modifier.bottomInsetPadding())
     }
 }
 
@@ -1253,6 +1290,22 @@ internal fun StatusBarBand(color: Color = MaterialTheme.colorScheme.primary) {
  *  background. Zero while the keyboard is up (App's imePadding already covers that). */
 @Composable
 internal fun Modifier.bottomInsetPadding() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+
+/** For a bar of buttons at the bottom of a screen, with room for the navigation bar below it. The
+ *  keyboard covers the bar rather than pushing it up over the screen: the bar keeps only the height
+ *  the keyboard leaves. Hiding it instead made the screen taller as the keyboard slid away, which
+ *  lost the place of a list scrolled to the bottom. The insets are read in the layout step, as App's
+ *  imePadding reads them; read in composition, they lag a frame behind it. The navigation bar's own
+ *  insets are used because imePadding has used up the bottom of safeDrawing. */
+@Composable
+private fun Modifier.underKeyboard(): Modifier {
+    val ime = WindowInsets.ime
+    val navBar = WindowInsets.navigationBars
+    return layout { m, c ->
+        val p = m.measure(c)
+        layout(p.width, (p.height + navBar.getBottom(this) - ime.getBottom(this)).coerceAtLeast(0)) { p.place(0, 0) }
+    }
+}
 
 /** Side margin of [ScreenHeader]'s title when it sits on its own row. */
 private val headerTitleRowInset = 16.dp
@@ -1571,18 +1624,11 @@ fun DetailScreen(vm: MainViewModel) {
                 if (batch && vm.dSpecies.isBlank()) {
                     BatchHint(vm.batchPreview { it.species })
                 } else {
-                    // Common name keeps its full width; the latin is what gets ellipsized when tight.
                     val disp = vm.nameForLatin(vm.dLatin, vm.dSpecies)
-                    Text(disp + if (vm.dUncertain && disp.isNotBlank()) "?" else "",
-                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontStyle = if (vm.langPrefs.primary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal)
-                    // The chosen secondary name underneath (like the search results); Latin is italic.
+                    // The chosen secondary name beside it (like the search results); Latin is italic.
                     val secondary = vm.secondaryNameForLatin(vm.dLatin)
-                    if (secondary != null)
-                        Text("  $secondary", color = cs.onSurfaceVariant,
-                            fontStyle = if (vm.langPrefs.secondary == Lang.LATIN) FontStyle.Italic else FontStyle.Normal,
-                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false))
+                    SpeciesName(disp + if (vm.dUncertain && disp.isNotBlank()) "?" else "", vm.langPrefs.primary, "",
+                        secondary, vm.langPrefs.secondary, maxLines = 3)
                 }
             }
             // Uncertain species determination -> "Usikker artsbestemming" on export (shows as "Vipe?").
@@ -1650,9 +1696,10 @@ fun DetailScreen(vm: MainViewModel) {
         }
         // Delete and save sit side by side - red left, green right - so the destructive action
         // isn't stacked directly under the thumb's path to Lagre, where it was easy to hit by
-        // mistake (#96). Hidden while the keyboard is up, so it doesn't ride up above the keys.
-        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) Row(
-            Modifier.fillMaxWidth().background(cs.surface).bottomInsetPadding().padding(horizontal = 14.dp, vertical = 11.dp),
+        // mistake (#96).
+        Row(
+            Modifier.fillMaxWidth().background(cs.surface).underKeyboard()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (vm.isEditing) {
@@ -2014,15 +2061,23 @@ private fun FieldRow(
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
         .let { if (surface) it.background(cs.surface) else it }
         .padding(horizontal = 16.dp, vertical = 10.dp)
+    val measurer = rememberTextMeasurer()
+    val labelStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+    val density = LocalDensity.current
+    // Wide enough for the label's longest word, so it never breaks mid-word ("kommenta/r").
+    val longestWord = remember(label, labelStyle, density) {
+        label?.split(' ')?.maxOf { measurer.measure(it, labelStyle, softWrap = false).size.width }
+            ?.let { with(density) { it.toDp() } } ?: 0.dp
+    }
     BoxWithConstraints(base) {
-        val labelMax = maxWidth * 0.4f
+        val labelMax = maxOf(maxWidth * 0.4f, longestWord)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (label != null) {
                 // widthIn(min) not a fixed width: short labels still align at 84dp, but a long one (e.g.
                 // "Medobservatører") takes the width it needs on one line instead of wrapping to two.
                 // Up to 40% of the row, though: past that it wraps rather than squeeze the value
                 // into breaking mid-word (large text on a narrow phone, "Vitenska/pelig", #198).
-                Text(label, color = cs.onSurfaceVariant, fontSize = 14.sp, maxLines = 2,
+                Text(label, color = cs.onSurfaceVariant, style = labelStyle, maxLines = 2,
                     modifier = Modifier.widthIn(min = 84.dp, max = labelMax))
                 Spacer(Modifier.width(12.dp))
             }

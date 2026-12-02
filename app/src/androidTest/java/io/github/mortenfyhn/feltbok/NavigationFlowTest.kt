@@ -115,9 +115,9 @@ class NavigationFlowTest {
         rule.onNodeWithText("+").performClick()
         rule.onNode(hasSetTextAction()).performTextInput("kjøttmei")
         rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("kjøttmeis").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("kjøttmeis", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithText("kjøttmeis").performClick()
+        rule.onNodeWithText("kjøttmeis", substring = true).performClick()
 
         // The map picker owns its own BackHandler (shadows the app-level one) -> back to the editor.
         rule.onNodeWithText(Strings.Detail.locality).performClick()

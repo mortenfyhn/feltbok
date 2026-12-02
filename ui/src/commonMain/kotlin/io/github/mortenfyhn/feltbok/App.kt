@@ -1,5 +1,6 @@
 package io.github.mortenfyhn.feltbok
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -22,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 
 /** The app: theme, undo snackbar and back handling around [screens], which lays the screens out
@@ -112,7 +114,8 @@ fun App(vm: MainViewModel, screens: @Composable (LazyListState) -> Unit = { Scre
 /** The current screen, with Eksporter over it when open. */
 @Composable
 fun Screens(vm: MainViewModel, listState: LazyListState) {
-    when (vm.screen) {
+    // The export screen covers the screen below without removing it; hide that from TalkBack too.
+    Box(if (vm.showExport) Modifier.clearAndSetSemantics {} else Modifier) { when (vm.screen) {
         Screen.LIST -> ListScreen(vm, listState)
         Screen.SEARCH -> SearchScreen(vm)
         Screen.DETAIL -> DetailScreen(vm)
@@ -121,6 +124,6 @@ fun Screens(vm: MainViewModel, listState: LazyListState) {
         Screen.SYNC -> SyncScreen(vm)
         Screen.SETTINGS -> SettingsScreen(vm)
         Screen.ARCHIVE -> ArchiveScreen(vm)
-    }
+    } }
     if (vm.showExport) { if (vm.textExport) TextExportScreen(vm) else ExportScreen(vm) }
 }

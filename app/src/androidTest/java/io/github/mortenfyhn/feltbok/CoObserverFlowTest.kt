@@ -1,7 +1,9 @@
 package io.github.mortenfyhn.feltbok
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -141,7 +144,11 @@ class CoObserverFlowTest {
     @Test
     fun editorKeepsItsScrollPositionAcrossThePicker() {
         val vm = MainViewModel(rule.activity.application)
-        rule.setContent { App(vm) }
+        // Large text, so the editor scrolls on any screen.
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) { App(vm) }
+        }
         rule.runOnUiThread { vm.seedNote("kjøttmeis"); vm.editNote(vm.notes.single()) }
         val editorScroll = SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange)
         fun offset() = rule.onNode(editorScroll).fetchSemanticsNode().config[VerticalScrollAxisRange].value()
