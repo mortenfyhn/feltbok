@@ -26,9 +26,12 @@ Recipes live in `just --list`. Gotchas not covered there:
 - Before every commit, run `just ci`: the same checks as Semaphore (lint, tests, builds, coverage
   floor). Don't commit on red. When `just coverage` shows a new whole percent, raise `minBound` in
   `build.gradle.kts` in the same commit.
-- iOS code (`iosMain`, `iosApp/`) can't compile on Linux; only GitHub's macOS runner builds it. After
-  touching it, push to a branch and wait for the iOS workflow to pass before merging to `master`
-  (pushing still needs consent).
+- iOS code (`iosMain`, `iosApp/`) can't compile on Linux; only GitHub's macOS runner builds it, and
+  a run takes 10-15 minutes. Wait for it only when a change touches iOS-specific code: `iosMain`,
+  `iosApp/`, `expect`/`actual` declarations, Gradle build files or dependency versions. Then push to
+  a branch and wait for the iOS workflow to pass before merging to `master`. Feature branches may be
+  pushed without asking; `master` still needs consent. Otherwise merge on a green `just ci`; the
+  workflow also runs on `master`, and if it fails there, fix it in the next commit.
 - **Release runs through R8** (`isMinifyEnabled`, keep rules in `app/proguard-rules.pro`). R8
   tree-shakes by static reachability, so reflective code (reflective mappers, `Class.forName`,
   WebView JS bridges) can be stripped and break the release build at runtime only. When adding such
