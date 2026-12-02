@@ -4,6 +4,7 @@
 
 ## Neste utgivelse
 
+- Oppdaterte allmenne lokaliteter (1049 nye). Mørkegrønt følger nå Artsobservasjoner: alle hovedlokaliteter, ikke bare de med underlokaliteter.
 - Med stor tekst får skjermtitler egen linje når de ikke får plass, og navna på kartet blir større på Android.
 - Medobservatører velges blant brukerne på Artsobservasjoner. Navn du har skrevet inn før, knytter du til riktig bruker med ett trykk.
 - Ymse småforbedringer: «Kontroller funn» kan åpnes fra eksportsida før du eksporterer, og sluttid før starttid gir en feilmelding i stedet for å bli ignorert.

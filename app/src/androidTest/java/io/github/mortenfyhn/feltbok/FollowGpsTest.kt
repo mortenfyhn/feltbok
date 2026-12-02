@@ -90,6 +90,7 @@ class FollowGpsTest {
         val platform = object : Platform by AndroidPlatform(app) {
             override val location = object : LocationSource {
                 override val fix = fixes
+                override val off = MutableStateFlow(false)
                 override fun start() = Unit
                 override fun stop() = Unit
             }
