@@ -1,20 +1,32 @@
 package io.github.mortenfyhn.feltbok
 
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Bottom buttons hide while the keyboard is open, so they don't ride up above the keys.
+ * Bottom buttons stay out of the way while the keyboard is open, so they don't ride up above the keys.
  *
  * Needs a soft keyboard on the device. The activity is made edge-to-edge as `MainActivity` is:
  * otherwise the window absorbs the keyboard and Compose never sees its height.
@@ -37,19 +49,54 @@ class KeyboardFlowTest {
     private fun waitFor(text: String, shown: Boolean) =
         rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() == shown }
 
+    private fun waitUntilDisplayed(text: String, shown: Boolean) =
+        rule.waitUntil(5_000) { rule.onNodeWithText(text).isDisplayed() == shown }
+
     @Test
-    fun editorHidesSlettAndLagreWhileTypingTheCount() {
+    fun editorKeyboardCoversSlettAndLagre() {
         val vm = start()
         rule.runOnUiThread { vm.seedNote("kjøttmeis") }
         rule.onNodeWithText("kjøttmeis", substring = true).performClick()
 
         // The count is the editor's only text field; the comments open in a dialog.
         rule.onNode(hasSetTextAction()).performClick()
-        waitFor(Strings.Detail.delete, shown = false)
-        rule.onNodeWithText(Strings.Detail.save).assertDoesNotExist()
+        waitUntilDisplayed(Strings.Detail.delete, shown = false)
+        rule.onNodeWithText(Strings.Detail.save).assertIsNotDisplayed()
 
         rule.onNode(hasSetTextAction()).performImeAction()
-        waitFor(Strings.Detail.delete, shown = true)
+        waitUntilDisplayed(Strings.Detail.delete, shown = true)
+    }
+
+    /** Writing a comment leaves an editor scrolled to the bottom where it was. Slett and Lagre used to
+     *  hide while the comment's keyboard was up, so the form grew as it slid away and lost its place. */
+    @Test
+    fun aCommentLeavesTheEditorWhereItWas() {
+        rule.runOnUiThread {
+            rule.activity.enableEdgeToEdge()
+            // As MainActivity's manifest has it, so the editor's window sees the comment's keyboard too.
+            @Suppress("DEPRECATION")
+            rule.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        val vm = MainViewModel(rule.activity.application)
+        // Large text, so the editor scrolls on any screen.
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) { App(vm) }
+        }
+        rule.runOnUiThread { vm.seedNote("kjøttmeis"); vm.editNote(vm.notes.single()) }
+        val editor = rule.onNode(SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
+        fun offset() = editor.fetchSemanticsNode().config[VerticalScrollAxisRange].value()
+        repeat(3) { editor.performTouchInput { swipeUp() } }
+        rule.waitForIdle()
+        val bottom = offset()
+        assertTrue("the editor must scroll for this test to mean anything", bottom > 0f)
+
+        rule.onNodeWithText(Strings.Detail.commentPublic).performClick()
+        android.os.SystemClock.sleep(1_000)   // for the keyboard to come up
+        rule.onNodeWithText(Strings.Detail.commentDone).performClick()
+        android.os.SystemClock.sleep(1_000)   // and go down again
+        rule.waitForIdle()
+        assertEquals(bottom, offset())
     }
 
     @Test

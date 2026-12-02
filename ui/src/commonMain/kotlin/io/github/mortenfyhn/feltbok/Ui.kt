@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -114,6 +115,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -1679,9 +1681,20 @@ fun DetailScreen(vm: MainViewModel) {
         }
         // Delete and save sit side by side - red left, green right - so the destructive action
         // isn't stacked directly under the thumb's path to Lagre, where it was easy to hit by
-        // mistake (#96). Hidden while the keyboard is up, so it doesn't ride up above the keys.
-        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) Row(
-            Modifier.fillMaxWidth().background(cs.surface).bottomInsetPadding().padding(horizontal = 14.dp, vertical = 11.dp),
+        // mistake (#96). The keyboard covers it rather than pushing it up over the form: it keeps only
+        // the height the keyboard leaves, and so does the room for the navigation bar below it.
+        // Hiding it instead made the form taller as the keyboard slid away, which lost the place of a
+        // form scrolled to the bottom. The insets are read in the layout step, as App's imePadding
+        // reads them; read in composition, they lag a frame behind it.
+        val ime = WindowInsets.ime
+        val navBar = WindowInsets.navigationBars
+        Row(
+            Modifier.fillMaxWidth().background(cs.surface)
+                .layout { m, c ->
+                    val p = m.measure(c)
+                    layout(p.width, (p.height + navBar.getBottom(this) - ime.getBottom(this)).coerceAtLeast(0)) { p.place(0, 0) }
+                }
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (vm.isEditing) {
