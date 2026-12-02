@@ -7,9 +7,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -45,9 +45,6 @@ class KeyboardFlowTest {
         rule.setContent { App(vm) }
         return vm
     }
-
-    private fun waitFor(text: String, shown: Boolean) =
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() == shown }
 
     private fun waitUntilDisplayed(text: String, shown: Boolean) =
         rule.waitUntil(5_000) { rule.onNodeWithText(text).isDisplayed() == shown }
@@ -100,13 +97,34 @@ class KeyboardFlowTest {
     }
 
     @Test
-    fun coObserverPickerHidesSlaAvAlleWhileTyping() {
+    fun pickerKeyboardCoversSlaAvAlle() {
         val vm = start()
         rule.runOnUiThread { vm.addAoUser(AoUser("Kari", "kari", "", null)) }
         rule.onNodeWithText(Strings.CoObs.none).performClick()
-        rule.onNodeWithText(Strings.CoObs.allOff).assertExists()
+        rule.onNodeWithText(Strings.CoObs.allOff).assertIsDisplayed()
 
         rule.onNode(hasSetTextAction()).performClick()
-        waitFor(Strings.CoObs.allOff, shown = false)
+        waitUntilDisplayed(Strings.CoObs.allOff, shown = false)
+    }
+
+    /** Folding the keyboard away leaves a co-observer list scrolled to the bottom where it was. */
+    @Test
+    fun theKeyboardLeavesTheCoObserverListWhereItWas() {
+        val vm = start()
+        rule.runOnUiThread { (1..30).forEach { vm.addAoUser(AoUser("Navn $it", "navn$it", "", null)) } }
+        rule.onNodeWithText(Strings.CoObs.none).performClick()
+        val list = rule.onNode(SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
+        fun offset() = list.fetchSemanticsNode().config[VerticalScrollAxisRange].value()
+        repeat(3) { list.performTouchInput { swipeUp() } }
+        rule.waitForIdle()
+        val bottom = offset()
+        assertTrue("the list must scroll for this test to mean anything", bottom > 0f)
+
+        rule.onNode(hasSetTextAction()).performClick()
+        android.os.SystemClock.sleep(1_000)   // for the keyboard to come up
+        rule.onNode(hasSetTextAction()).performImeAction()
+        android.os.SystemClock.sleep(1_000)   // and go down again
+        rule.waitForIdle()
+        assertEquals(bottom, offset())
     }
 }

@@ -1121,7 +1121,7 @@ fun CoObserverScreen(vm: MainViewModel) {
     // Everything's live on the draft, so there's nothing to cancel: Ferdig, Back and system Back all
     // just return. Only users from the search can be added: the export links co-observers by user.
     fun done() = vm.closeCoObs()
-    Column(Modifier.fillMaxSize().bottomInsetPadding()) {
+    Column(Modifier.fillMaxSize()) {
         if (marking) ScreenHeader(
             Strings.Notes.selected(marked.size),
             onCancel = { marked.clear() },
@@ -1202,18 +1202,17 @@ fun CoObserverScreen(vm: MainViewModel) {
         // Switching everyone off ("I'm alone now") is a rare housekeeping action, not the screen's
         // confirm - so it sits at the bottom, out of the top-right "confirm" spot. An outlined button
         // so it reads as one (#191); "Slå av" so it reads as acting on the switches, not deleting.
-        // Hidden while the keyboard is up: you're typing a name then, and it'd ride up above the keys.
         // Greyed out rather than hidden with nobody on, so the list doesn't jump when you switch off
         // the last one.
-        val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        if (!marking && !keyboardOpen && vm.coObserverOptions().isNotEmpty()) {
-            HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
-            Box(Modifier.fillMaxWidth().background(cs.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                OutlinedButton(onClick = { vm.clearCoObs() }, enabled = vm.dCoObs.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        if (!marking && vm.coObserverOptions().isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(cs.surface).underKeyboard()) {
+                HorizontalDivider(color = cs.outline.copy(alpha = 0.4f))
+                OutlinedButton(onClick = { vm.clearCoObs() }, enabled = vm.dCoObs.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(Strings.CoObs.allOff)
                 }
             }
-        }
+        } else Spacer(Modifier.bottomInsetPadding())
     }
 }
 
@@ -1291,6 +1290,22 @@ internal fun StatusBarBand(color: Color = MaterialTheme.colorScheme.primary) {
  *  background. Zero while the keyboard is up (App's imePadding already covers that). */
 @Composable
 internal fun Modifier.bottomInsetPadding() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+
+/** For a bar of buttons at the bottom of a screen, with room for the navigation bar below it. The
+ *  keyboard covers the bar rather than pushing it up over the screen: the bar keeps only the height
+ *  the keyboard leaves. Hiding it instead made the screen taller as the keyboard slid away, which
+ *  lost the place of a list scrolled to the bottom. The insets are read in the layout step, as App's
+ *  imePadding reads them; read in composition, they lag a frame behind it. The navigation bar's own
+ *  insets are used because imePadding has used up the bottom of safeDrawing. */
+@Composable
+private fun Modifier.underKeyboard(): Modifier {
+    val ime = WindowInsets.ime
+    val navBar = WindowInsets.navigationBars
+    return layout { m, c ->
+        val p = m.measure(c)
+        layout(p.width, (p.height + navBar.getBottom(this) - ime.getBottom(this)).coerceAtLeast(0)) { p.place(0, 0) }
+    }
+}
 
 /** Side margin of [ScreenHeader]'s title when it sits on its own row. */
 private val headerTitleRowInset = 16.dp
@@ -1681,19 +1696,9 @@ fun DetailScreen(vm: MainViewModel) {
         }
         // Delete and save sit side by side - red left, green right - so the destructive action
         // isn't stacked directly under the thumb's path to Lagre, where it was easy to hit by
-        // mistake (#96). The keyboard covers it rather than pushing it up over the form: it keeps only
-        // the height the keyboard leaves, and so does the room for the navigation bar below it.
-        // Hiding it instead made the form taller as the keyboard slid away, which lost the place of a
-        // form scrolled to the bottom. The insets are read in the layout step, as App's imePadding
-        // reads them; read in composition, they lag a frame behind it.
-        val ime = WindowInsets.ime
-        val navBar = WindowInsets.navigationBars
+        // mistake (#96).
         Row(
-            Modifier.fillMaxWidth().background(cs.surface)
-                .layout { m, c ->
-                    val p = m.measure(c)
-                    layout(p.width, (p.height + navBar.getBottom(this) - ime.getBottom(this)).coerceAtLeast(0)) { p.place(0, 0) }
-                }
+            Modifier.fillMaxWidth().background(cs.surface).underKeyboard()
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
