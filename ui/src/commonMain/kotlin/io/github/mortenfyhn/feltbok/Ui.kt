@@ -301,10 +301,10 @@ fun ListScreen(vm: MainViewModel, listState: LazyListState) {
                         // Always visible, even with nothing deleted (#153) - so the papirkurv is
                         // discoverable before you first need it.
                         Text(Strings.Archive.title, color = cs.primary, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                            maxLines = 1, modifier = Modifier.clickable { vm.openArchive() }.padding(horizontal = 14.dp, vertical = 10.dp))
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { vm.openArchive() }.padding(horizontal = 14.dp, vertical = 10.dp))
                         Spacer(Modifier.weight(1f))
                         Text(Strings.Notes.feedback, color = cs.primary, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                            maxLines = 1, modifier = Modifier.clickable { showFeedback = true }.padding(horizontal = 14.dp, vertical = 10.dp))
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { showFeedback = true }.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
                     Text(AppInfo.gitVersion, color = cs.onSurfaceVariant.copy(alpha = 0.6f),
                         fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
