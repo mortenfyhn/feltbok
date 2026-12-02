@@ -26,6 +26,14 @@ not a one-off tap-through.
   (own localities, toasts, failures), the **live locality fetch** (splitting cut-off responses,
   the 2 km cells), the **export** (checks before sending, stopping and resuming, a rejected note,
   the login check), and **files written by v1.4** loading after the update.
+- `GpsWalkTest` (host) walks past localities through a fake location source: the current
+  locality **sticks** as you move a little and **re-snaps** only after an accurate fix ~50 m away.
+- `LayoutTest` (`just itest`) walks the list, the selection bar, the feedback dialog, the editor,
+  species search with the longest name, the time dialog, the co-observer picker, the export screen
+  and the new-locality panel at **200% text** (360 dp, gesture navigation) and at **320 dp with
+  130% text** (3-button navigation). It fails on text that's cut off, overlapping or broken
+  mid-word, anything tappable under the navigation bar, and a dialog as wide as the screen. It
+  saves a screenshot of each step on the device.
 - `just upgrade-test` (device; also a `release.sh` pre-flight): builds the last release, enters
   notes, a deleted note, a co-observer and a name-language setting through its UI, installs this
   build over it, and checks the app still shows them all.
@@ -40,9 +48,8 @@ not a one-off tap-through.
   grab a huge one you're only skimming the edge of.
 - **Create a new spot** (＋): after Lagre it's highlighted on the map, and tapping it picks it.
 
-**GPS-dependent behaviour** (no fix in the test harness, so unverified there)
+**GPS-dependent behaviour** *(`GpsWalkTest` covers sticking and re-snapping, not the status strip's text)*
 - Status strip shows the nearest locality + distance once GPS settles; "du er her" within range.
-- Current locality **sticks** as you move a little, re-snaps after a genuine move (~50 m).
 - Just outside a **polygon** locality, the strip shows the distance to its edge, not "du er her".
 - A new spot made from the status strip becomes the current locality.
 
@@ -78,14 +85,9 @@ host tests use a fake server)*
 - Co-observer search online: 3 letters shows "Søker…", then users with place. Search a common
   name: the brukeralias shows only for namesakes from the same place. Offline, only "Legg til «…»".
 
-**Large text and screen edges** *(no tests check layout)*
-- Set font size and display size to max on the narrowest phone you have. Walk the list, the
-  selection bar while marking, the editor, the time dialog, the co-observer picker, the export
-  screen, the feedback dialog and the new-locality panel. No overlap, no words broken mid-word,
-  no dialog as wide as the screen.
-- With both gesture navigation and 3-button navigation: the green bars reach the screen edges,
-  status-bar icons are readable, and nothing tappable sits under the navigation bar (list footer,
-  picker footer, "Ingen medobservatører").
+**Screen edges** *(`LayoutTest` checks the layout, not the colours)*
+- With both gesture navigation and 3-button navigation: the green bars reach the screen edges and
+  status-bar icons are readable.
 
 **Other interaction bits** *(what's left after the itest wiring layer — see above)*
 - Search names with **å/æ/ø** return the expected birds.
