@@ -118,6 +118,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -175,7 +176,8 @@ fun ListScreen(vm: MainViewModel, listState: LazyListState) {
             // Selection mode's action bar overlays the status strip at its exact size (matchParentSize),
             // so entering/leaving selection never resizes the strip and the list stays put (#120).
             Box {
-                StatusStrip(vm)
+                // Covered by the selection bar, so hidden from TalkBack too.
+                Box(if (selecting) Modifier.clearAndSetSemantics {} else Modifier) { StatusStrip(vm) }
                 if (selecting) SelectionBar(vm, onEdit = { vm.startBatchEdit() }, Modifier.matchParentSize())
             }
             // The list area holds the notes (or the empty hint) and the floating + button.
