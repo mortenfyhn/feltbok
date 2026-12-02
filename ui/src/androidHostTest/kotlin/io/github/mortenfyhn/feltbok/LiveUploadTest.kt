@@ -86,6 +86,7 @@ class LiveUploadTest {
         override val storage: Storage get() = error("not used")
         override val location = object : LocationSource {
             override val fix = MutableStateFlow<GpsFix?>(null)
+            override val off = MutableStateFlow(false)
             override fun start() = Unit
             override fun stop() = Unit
         }

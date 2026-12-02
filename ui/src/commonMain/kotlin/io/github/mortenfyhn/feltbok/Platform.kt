@@ -10,7 +10,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** What a GET got back: an HTTP answer, or none. */
@@ -53,7 +52,7 @@ interface LocationSource {
     val fix: StateFlow<GpsFix?>
 
     /** True while no fix can come: the app has no permission, or location is switched off. */
-    val off: StateFlow<Boolean> get() = neverOff
+    val off: StateFlow<Boolean>
     fun start()
     fun stop()
 }
@@ -115,5 +114,3 @@ object NumberPadDone {
 /** The locality picker map. */
 @Composable
 expect fun LocalityScreen(vm: MainViewModel)
-
-private val neverOff = MutableStateFlow(false)

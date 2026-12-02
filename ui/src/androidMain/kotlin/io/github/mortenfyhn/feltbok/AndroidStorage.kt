@@ -40,7 +40,11 @@ class AndroidStorage(private val ctx: Context) : Storage {
 
     /** A pushed copy wins, so `adb push` can override a bundled CSV without a rebuild. */
     override fun readAsset(name: String): String? =
-        readPushed(name) ?: runCatching { ctx.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull()
+        readPushed(name) ?: try {
+            ctx.assets.open(name).bufferedReader().use { it.readText() }
+        } catch (_: IOException) {
+            null   // a missing asset; anything else (an OutOfMemoryError) should fail loudly
+        }
 
     override fun readPushed(name: String): String? = pushed(name).takeIf { it.exists() }?.readText()
 }
