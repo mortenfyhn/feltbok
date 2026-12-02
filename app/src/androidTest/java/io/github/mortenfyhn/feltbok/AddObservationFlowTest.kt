@@ -59,9 +59,9 @@ class AddObservationFlowTest {
         // row's "kjøttmeis" - otherwise onNodeWithText would match both. Results are debounced.
         rule.onNode(hasSetTextAction()).performTextInput("kjøttmei")
         rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("kjøttmeis").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("kjøttmeis", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithText("kjøttmeis").performClick()
+        rule.onNodeWithText("kjøttmeis", substring = true).performClick()
 
         // Detail screen: Save is disabled without a locality. Seed one (see class note).
         rule.runOnUiThread { vm.pickLocality(vm.createNewLocality(63.43, 10.39, 100, "Testlokalitet")) }

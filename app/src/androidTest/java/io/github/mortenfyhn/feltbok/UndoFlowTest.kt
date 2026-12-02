@@ -133,9 +133,9 @@ class UndoFlowTest {
         rule.onNodeWithText("+").performClick()
         rule.onNode(hasSetTextAction()).performTextInput("kjøttmei")
         rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("kjøttmeis").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("kjøttmeis", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithText("kjøttmeis").performClick()
+        rule.onNodeWithText("kjøttmeis", substring = true).performClick()
 
         // The editor's ✕ discards the draft (with changes, so the undo path, not plain cancel).
         rule.onNodeWithText("✕").performClick()
