@@ -1,0 +1,6 @@
+• Eksporter med ett trykk.
+• Støtte for underarter, hybrider, og så videre.
+• Navneforslag for nye lokaliteter.
+• Raskere og bedre kart.
+• Se om valgt lokalitet er allmenn eller privat.
+• Ørten mindre forbedringer og feilrettinger.

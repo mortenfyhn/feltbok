@@ -1,0 +1,6 @@
+• One-click export.
+• Support for subspecies, hybrids, et cetera.
+• Name suggestions for new sites.
+• Faster and better map.
+• See if selected site is public or private.
+• Lots of smaller improvements and fixes.

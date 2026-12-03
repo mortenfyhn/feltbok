@@ -4,6 +4,8 @@
 
 ## Neste utgivelse
 
+## v1.6 (3. desember 2026)
+
 - Eksporter med ett trykk.
 - Støtte for underarter, hybrider, og så videre.
 - Navneforslag for nye lokaliteter.
