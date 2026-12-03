@@ -4,39 +4,12 @@
 
 ## Neste utgivelse
 
-- «Endre observasjon» og medobservatørlista blir der du var når tastaturet lukkes, også med stor tekst.
-- Lange artsnavn brytes over flere linjer i stedet for å bli kutta.
-- Ymse småforbedringer for stor tekst og TalkBack.
-- Oppdaterte allmenne lokaliteter (1049 nye). Mørkegrønt følger nå Artsobservasjoner: alle hovedlokaliteter, ikke bare de med underlokaliteter.
-- Med stor tekst får skjermtitler egen linje når de ikke får plass, og navna på kartet blir større på Android.
-- Medobservatører velges blant brukerne på Artsobservasjoner. Navn du har skrevet inn før, knytter du til riktig bruker med ett trykk.
-- Ymse småforbedringer: «Kontroller funn» kan åpnes fra eksportsida før du eksporterer, og sluttid før starttid gir en feilmelding i stedet for å bli ignorert.
-- Slett- og Lagre-knappene legger seg ikke lenger oppå tastaturet når du skriver antall eller kommentar.
-- «Gjenopprett» i papirkurven tar deg rett tilbake til lista, der observasjonene du henta tilbake blinker.
-- Når lista er tom, står det «Ny observasjon» på +-knappen, så det er lettere å se hvor du begynner.
-- «Angre»-meldinga dekker ikke lenger +-knappen.
-- Du ser om valgt lokalitet er allmenn eller privat.
-- Gjør du samme endring på flere observasjoner etter hverandre, får du et tips om hvordan du endrer flere på en gang.
-- Ny lokalitet foreslår navn fra Norgeskart, med flere å velge mellom.
-- «Endre observasjon» hopper ikke lenger til toppen når du kommer tilbake fra medobservatører, art eller lokalitet.
-- Hver dag i lista viser antall arter den dagen, i stedet for totalt antall arter.
-- Du kan nå føre underarter, hybrider, fargefaser og familier, helt opp til «fugler» (f.eks. gråkråke, brunnakke x stokkand, havhest, lysfaset, kråkefamilien).
-- Sveip en observasjon mot venstre for å slette den.
-- Observasjoner du får tilbake med «Angre» blinker, så du ser hvor de havna.
-- Innlogginga på Artsobservasjoner viser at den jobber mens siden laster.
-- Alder, kjønn og aktivitet kan settes til «(Uspesifisert)» i stedet for en strek.
-- Eksporter rett til «Kontroller funn» på Artsobservasjoner, uten kopiering og liming. Krever innlogging. Vil du ikke logge inn i appen, kan du eksportere som tekst som før.
-- Arter som ikke står i artslista, som insekter, kan fortsatt skrives inn. Eksporten finner dem på Artsobservasjoner.
-- GPS-knappen på kartet låser kartet til posisjonen din, så det følger med når du går. Drar du i kartet, slipper det.
-- Foreslått lokalitet treffer bedre når du står ved en punktlokalitet inne i et større område, som et vatn eller et reservat.
-- GPS-sirkelen på kartet fortsetter å vokse når du zoomer langt inn.
-- Færre og kortere meldinger når lokaliteter oppdateres.
-- Uten GPS og lokalitet åpner kartet zoomet ut over Norge i stedet for inn på en tilfeldig dal.
-- Er posisjonen slått av, står det «GPS er av» i stedet for at appen leter etter GPS i det uendelige.
-- Kartet på Android henger bedre med når du drar og zoomer.
-- Fiksa to krasj: når appen ble stoppa midt i henting av lokaliteter, og ved eksport på wifi med innloggingsside.
-- Det du holder på å skrive inn blir ikke borte om telefonen stopper appen, for eksempel mens du tar bilde.
-- På iPhone oppdateres kartet mens du zoomer, ikke først når du slipper.
+- Eksporter med ett trykk.
+- Støtte for underarter, hybrider, og så videre.
+- Navneforslag for nye lokaliteter.
+- Raskere og bedre kart.
+- Se om valgt lokalitet er allmenn eller privat.
+- Ørten mindre forbedringer og feilrettinger.
 
 ## v1.5 (13. november 2026)
 
