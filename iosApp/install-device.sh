@@ -20,5 +20,5 @@ DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode-26.app/Contents/Developer} xc
   -derivedDataPath ../build/ios-device DEVELOPMENT_TEAM="$TEAM" \
   PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID:-io.github.mortenfyhn.feltbok}" build 2>&1 |
   grep -E 'error:|BUILD (SUCCEEDED|FAILED)'
-ideviceinstaller install ../build/ios-device/Build/Products/$CONFIG-iphoneos/Feltbok.app 2>&1 |
+ideviceinstaller install ../build/ios-device/Build/Products/"$CONFIG"-iphoneos/Feltbok.app 2>&1 |
   grep -E 'ERROR|Complete'
