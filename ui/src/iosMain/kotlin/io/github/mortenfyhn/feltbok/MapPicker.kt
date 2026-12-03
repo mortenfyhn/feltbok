@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -203,6 +205,7 @@ actual fun LocalityScreen(vm: MainViewModel) {
     var sheetH by remember { mutableIntStateOf(0) }           // bottom-panel height (px), to centre the crosshair
     var mapW by remember { mutableFloatStateOf(0f) }
     var mapH by remember { mutableFloatStateOf(0f) }
+    val mapCentre = remember { arrayOfNulls<Offset>(1) }       // the map's centre on screen, at the last layout
 
     val start = remember {
         val lastZoom = if (vm.mapZoom >= 1.0) vm.mapZoom else 16.0
@@ -316,7 +319,21 @@ actual fun LocalityScreen(vm: MainViewModel) {
                 Text(Strings.Picker.newButton, color = Color.White)
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { mapW = it.width.toFloat(); mapH = it.height.toFloat() }) {
+        // On a resize MapLibre keeps the map centred in the view, so when the header or footer
+        // changes size (opening the new-spot panel hides the footer) the map jumped. Instead, move
+        // the camera as far as the view's centre moved, so each place stays where it was on screen.
+        Box(
+            Modifier.weight(1f).fillMaxWidth().clipToBounds().onGloballyPositioned { c ->
+                mapW = c.size.width.toFloat(); mapH = c.size.height.toFloat()
+                val centre = c.boundsInRoot().center
+                val last = mapCentre[0]
+                if (last != null && centre != last) proj()?.let { p ->
+                    val (lat, lon) = p.fromPixels(p.widthPx / 2 + centre.x - last.x, p.heightPx / 2 + centre.y - last.y)
+                    state.setCameraPosition(state.cameraPosition.copy(center = Position(lon, lat)))
+                }
+                mapCentre[0] = centre
+            },
+        ) {
             MaplibreMap(
                 modifier = Modifier.fillMaxSize().clearFocusOnPress(),
                 state = state,
