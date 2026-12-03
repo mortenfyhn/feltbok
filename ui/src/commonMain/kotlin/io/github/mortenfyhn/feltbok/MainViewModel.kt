@@ -150,9 +150,6 @@ class MainViewModel(private val platform: Platform) : ViewModel() {
     /** Toggle a whole day group at once (the date header's circle). Set-maths in [toggledDay]. */
     fun toggleDay(ids: List<Long>) = setSelection(toggledDay(selected.toSet(), ids))
 
-    /** Swipe-to-delete on a list row. */
-    fun deleteNote(id: Long) = archive(notes.filter { it.id == id })
-
     fun deleteSelected() {
         archive(notes.filter { it.id in selected })
         clearSelection()
