@@ -9,9 +9,12 @@ needs one.
 Recipes live in `just --list`. Gotchas not covered there:
 
 - Device recipes (`just run`, `just install`, `just seed`, `just itest`, ...) target this worktree's
-  own emulator, or the phone when passed `--phone`. **Ask before using the phone**: the usual flow
-  is that the maintainer runs `just run --phone` and tests by hand. Never pass `--phone` unless
-  okayed in that moment.
+  own emulator, or the phone when passed `--phone`. On a Mac, `just install` / `just run` instead
+  install a Debug build on the USB-connected iPhone (`iosApp/install-device.sh`; `just
+  install-release` for Release, whose optimized link takes ~4 min), under the real bundle id, over
+  the app in daily use there; it keeps its data. **Ask before using the phone**: the usual flow
+  is that the maintainer runs `just run --phone` and tests by hand. Never pass `--phone` (or install
+  on the iPhone) unless okayed in that moment.
 - **Check UI changes on the emulator before reporting back.** `just emu` boots this worktree's
   emulator in a window (seconds, from its snapshot) and prints its serial. At most 3 run at once,
   one per worktree. When all 3 are taken, `just emu` says so: wait and run it again later, and never

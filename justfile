@@ -98,8 +98,21 @@ ci: lint test build
 # Install the dev APK on a connected device (-d allows downgrading over a newer build)
 [arg("FELTBOK_PHONE", long="phone", value="1", help="Use the phone instead of this worktree's emulator")]
 [group('app')]
+[linux]
 install $FELTBOK_PHONE="": build
     {{adb}} install -r -d app/build/outputs/apk/debug/app-debug.apk
+
+# Build (Debug: quick to link, slower on the phone) and install on the connected iPhone
+[group('app')]
+[macos]
+install:
+    CONFIG=Debug iosApp/install-device.sh
+
+# Build (Release: ~4 min link, full speed) and install on the connected iPhone
+[group('app')]
+[macos]
+install-release:
+    iosApp/install-device.sh
 
 # The activity class is io.github.mortenfyhn.feltbok.MainActivity (the .debug suffix changes the
 # package id, not the code namespace), so spell out the full component rather than the
@@ -109,6 +122,7 @@ install $FELTBOK_PHONE="": build
 # map centre (Country.mapCenterLat/Lon) instead of the emulator's default in California.
 [arg("FELTBOK_PHONE", long="phone", value="1", help="Use the phone instead of this worktree's emulator")]
 [group('app')]
+[linux]
 run $FELTBOK_PHONE="": (install FELTBOK_PHONE)
     s=$(scripts/dev/device.sh serial); case "$s" in emulator-*) adb -s "$s" emu geo fix 8.7 63.7 ;; esac
     {{adb}} shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n io.github.mortenfyhn.feltbok.debug/io.github.mortenfyhn.feltbok.MainActivity
@@ -125,6 +139,15 @@ emu:
 [group('dev')]
 emu-stop:
     scripts/dev/device.sh emu-stop
+
+# Launching from the command line needs iOS 17+ (devicectl); the iPhone 7 is stuck on iOS 15, so
+# open the app by hand.
+
+# Build and install on the connected iPhone
+[group('app')]
+[macos]
+run: install
+    @echo "Installed — open Feltbok on the iPhone."
 
 # Show device logs for the app
 [arg("FELTBOK_PHONE", long="phone", value="1", help="Use the phone instead of this worktree's emulator")]
