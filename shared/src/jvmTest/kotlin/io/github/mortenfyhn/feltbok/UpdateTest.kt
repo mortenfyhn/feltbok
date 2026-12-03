@@ -3,18 +3,31 @@ package io.github.mortenfyhn.feltbok
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /** An update must keep the user's files. resources/v1.4/ holds every file the app keeps, written
- *  on a phone by v1.4's own save code, and this loads them through today's load functions, by the
- *  same file names. When a file format changes, add the old format's files here instead of
- *  replacing these. */
-class UpdateFromV14Test {
+ *  on a phone by v1.4's own save code, and resources/v1.5/ the same data written by v1.5's (shared
+ *  Kotlin, so the JVM writes what a phone does). Each is loaded through today's load functions, by
+ *  the same file names. At each release, add the released version's files here and to [versions].
+ *  [liveVersion] is the versionCode in the old live-localities file's name, which the next version
+ *  drops. [minimalLoc] is the minimal note's locFull and locId, which v1.5 also stored. */
+@RunWith(Parameterized::class)
+class UpdateTest(dir: String, private val liveVersion: Int, minimalLoc: Pair<String, String>) {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun versions() = listOf(
+            arrayOf("v1.4", 18, "Hagen" to ""),
+            arrayOf("v1.5", 20, "Hagen, Trondheim, Trøndelag" to "354419"),
+        )
+    }
 
     private val storage = object : Storage {
         val files = listOf(
             "notes.json", "archive.jsonl", "uses.json", "act_uses.json", "coobs_uses.json", "coobs_users.json",
-            "party.json", "lang_prefs.json", "my-localities.csv", "live-localities-18.csv",
-        ).associateWith { javaClass.getResource("/v1.4/$it")!!.readText() }.toMutableMap()
+            "party.json", "lang_prefs.json", "my-localities.csv", "live-localities-$liveVersion.csv",
+        ).associateWith { UpdateTest::class.java.getResource("/$dir/$it")!!.readText() }.toMutableMap()
 
         override fun exists(name: String) = name in files
         override fun read(name: String) = files[name]
@@ -36,7 +49,7 @@ class UpdateFromV14Test {
     private val minimal = Note(
         id = 1_717_100_000_000, species = "Kjøttmeis", latin = "Parus major", count = 1, age = "",
         activity = "", sex = "", publicComment = "", privateComment = "", locName = "Hagen",
-        locFull = "Hagen", lat = 63.0, lon = 10.0,
+        locFull = minimalLoc.first, locId = minimalLoc.second, lat = 63.0, lon = 10.0,
     )
 
     @Test
@@ -67,16 +80,16 @@ class UpdateFromV14Test {
         assertEquals(LangPrefs(Lang.SVENSK, Lang.LATIN, true), loadLangPrefs(storage, LangPrefs(Lang.NORSK, Lang.LATIN)))
     }
 
-    /** The user's own localities survive; the live ones fetched under v1.4 are dropped, by design. */
+    /** The user's own localities survive; the live ones fetched under the old version are dropped, by design. */
     @Test
     fun localities() {
-        val locs = loadLocalities(storage, versionCode = 19)
+        val locs = loadLocalities(storage, versionCode = liveVersion + 1)
         assertEquals(listOf("123", "456"), locs.map { it.id })
         val poly = locs[0]
         assertEquals("Mitt, \"hemmelige\" sted", poly.lokalitet)
         assertEquals(listOf(listOf(63.43, 10.39), listOf(63.44, 10.39), listOf(63.44, 10.4)), poly.polygon.map { it.toList() })
         assertEquals(Triple(50.0, false, true), Triple(poly.radius, poly.public, poly.mine))
         assertEquals(Locality("456", "Bakgården", "", "Trondheim", 63.42, 10.38, 0, 25.0, public = false, mine = true), locs[1])
-        assertFalse(storage.exists("live-localities-18.csv"))
+        assertFalse(storage.exists("live-localities-$liveVersion.csv"))
     }
 }

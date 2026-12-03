@@ -57,6 +57,10 @@ and stopping at the push prompt costs one `git reset`. On `yes` it pushes and ru
 `gh release create` with notes assembled from the install steps + the changelog entry. No manual
 GitHub edit afterwards.
 
+After the release, keep the files it writes as test data, so later versions are tested against
+them: write the same data with the release's own save code into `shared/src/jvmTest/resources/v<version>/`
+and add the version to `UpdateTest`'s list, as v1.5 is.
+
 ## iOS (TestFlight)
 
 The iOS app (#115) goes to testers through TestFlight, with the paid Apple Developer Program team.

@@ -25,7 +25,7 @@ not a one-off tap-through.
 - Host tests cover the logic behind the network features with a fake server: the **login update**
   (own localities, toasts, failures), the **live locality fetch** (splitting cut-off responses,
   the 2 km cells), the **export** (checks before sending, stopping and resuming, a rejected note,
-  the login check), and **files written by v1.4** loading after the update.
+  the login check), and **files written by v1.4 and v1.5** loading after the update.
 - `GpsWalkTest` (host) walks past localities through a fake location source: the current
   locality **sticks** as you move a little and **re-snaps** only after an accurate fix ~50 m away.
 - `LayoutTest` (`just itest`) walks the list, the selection bar, the feedback dialog, the editor,
@@ -61,7 +61,7 @@ not a one-off tap-through.
   **live-fetched** public locality (one the map toast reported). Each links to that exact site.
 
 **Upgrade from the previous release** *(`just upgrade-test` covers the data on the test build,
-and `UpdateFromV14Test` the private localities and old notes)*
+and `UpdateTest` the private localities and old notes)*
 - `release.sh` keeps the signed APK locally until the push prompt. Install it over the daily
   release app before answering `yes`, to check the signed build installs as an update.
 
