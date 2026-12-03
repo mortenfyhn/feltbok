@@ -112,9 +112,21 @@ class MapTapTest {
         tapAndExpect(last, created)
     }
 
+    /** A copy opens the picker on the copied note's locality, not where the GPS is. */
+    @Test
+    fun aCopyOpensThePickerOnItsLocality() {
+        open(fix = GpsFix(RINGEN.lat, RINGEN.lon, 5f, SystemClock.elapsedRealtimeNanos())) {
+            it.dLoc = STEINEN
+            it.copyAsNew()
+        }
+        val c = map.mapCenter
+        assertEquals(STEINEN.lat, c.latitude, 1e-5)
+        assertEquals(STEINEN.lon, c.longitude, 1e-5)
+    }
+
     private data class Px(val x: Float, val y: Float)
 
-    private fun open() {
+    private fun open(fix: GpsFix? = null, before: (MainViewModel) -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val real = AndroidPlatform(app)
         val csv = "id,lokalitet,hovedlokalitet,kommune,fylke,lat,lon,count,observers,radius,geometry,public,mine,super\n" +
@@ -124,7 +136,7 @@ class MapTapTest {
                 override fun readAsset(name: String) = if (name == "localities.csv") csv else real.storage.readAsset(name)
             }
             override val location = object : LocationSource {
-                override val fix = MutableStateFlow<GpsFix?>(null)
+                override val fix = MutableStateFlow(fix)
                 override val off = MutableStateFlow(false)
                 override fun start() = Unit
                 override fun stop() = Unit
@@ -134,7 +146,8 @@ class MapTapTest {
                 NoAnswer(offline = true)
         }
         vm = MainViewModel(platform)
-        rule.runOnUiThread { vm.openLocalityPicker() }
+        rule.waitUntil(5_000) { vm.fix == fix }
+        rule.runOnUiThread { before(vm); vm.openLocalityPicker() }
         rule.setContent { LocalityScreen(vm) }
         rule.waitUntil(5_000) { vm.localitiesLoaded }
         rule.waitUntil(5_000) {

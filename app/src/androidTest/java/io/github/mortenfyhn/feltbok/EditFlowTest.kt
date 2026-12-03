@@ -43,9 +43,8 @@ class EditFlowTest {
     }
 
     /**
-     * Copying must keep the locality the original already had. The centring that depends on it
-     * (`pickerCamera`) is unit-tested but not assertable here — the map is an
-     * AndroidView, so its centre never reaches the semantics tree.
+     * Copying must keep the locality the original already had. `MapTapTest` checks that the picker
+     * then opens on it.
      */
     @Test
     fun copyCarriesTheLocalityIntoTheNewDraft() {

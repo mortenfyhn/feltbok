@@ -37,7 +37,7 @@ not a one-off tap-through.
 - `MapTapTest` (`just itest`) taps the Android picker map and checks which locality it picks:
   zoomed out and in, in a **dense cluster**, inside and well outside a **polygon**, a locality
   **too big to tap** zoomed in with a smaller one inside it, a near miss outside a **circle's
-  edge**, and a **new spot** after Lagre.
+  edge**, a **new spot** after Lagre, and a **copy** opening the picker on its own locality.
 - `just upgrade-test` (device; also a `release.sh` pre-flight): builds the last release, enters
   notes, a deleted note, a co-observer and a name-language setting through its UI, installs this
   build over it, and checks the app still shows them all.
@@ -86,10 +86,6 @@ host tests use a fake server)*
   status-bar icons are readable.
 
 **Other interaction bits** *(what's left after the itest wiring layer — see above)*
-- Search names with **å/æ/ø** return the expected birds.
 - A map fling starts moving right away.
-- Copy an observation → the locality picker **centres on that observation's own locality** (#91-era).
-  The tests only get as far as "the copy kept the locality": `pickerCamera` is unit-tested, but the
-  map is an AndroidView, so where it actually centred never reaches the semantics tree.
 
 After a clean soak (a few field days, no surprises), cut the release per [release.md](release.md).
