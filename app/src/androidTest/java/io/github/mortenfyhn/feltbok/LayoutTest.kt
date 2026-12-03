@@ -145,8 +145,9 @@ class LayoutTest {
             val r = layoutOf(n) ?: continue
             val s = r.layoutInput.text.text
             // Not TextLayoutResult.hasVisualOverflow: it compares with the width the text was offered,
-            // not the width it took, so it flags nearly every text.
-            val wider = (0 until r.lineCount).maxOf { r.getLineRight(it) } > r.size.width + 1
+            // not the width it took, so it flags nearly every text. Android 13 reports an ellipsized
+            // line's width before the "…", so those lines are left out.
+            val wider = (0 until r.lineCount).any { !r.isLineEllipsized(it) && r.getLineRight(it) > r.size.width + 1 }
             val dropped = r.multiParagraph.didExceedMaxLines && r.layoutInput.overflow != TextOverflow.Ellipsis
             if (wider || dropped) problems += "$where: \"$s\" is cut off"
             // A hyphenated break is no mid-word break: Android picks it from the language's rules.
