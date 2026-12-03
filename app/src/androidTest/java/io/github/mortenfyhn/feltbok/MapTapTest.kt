@@ -101,9 +101,15 @@ class MapTapTest {
         rule.waitForIdle()
         val created = vm.localities.single { it.newLoc }
         // The name's keyboard folds away after Lagre and resizes the map, moving the spot on screen.
+        // The keyboard counts as hidden as soon as it starts to close, so wait for the spot to settle.
         rule.waitUntil(5_000) { ViewCompat.getRootWindowInsets(map)?.isVisible(WindowInsetsCompat.Type.ime()) == false }
-        rule.waitForIdle()
-        tapAndExpect(at(created), created)
+        var last = at(created)
+        rule.waitUntil(5_000) {
+            SystemClock.sleep(100)
+            val now = at(created)
+            (now == last).also { last = now }
+        }
+        tapAndExpect(last, created)
     }
 
     private data class Px(val x: Float, val y: Float)
