@@ -103,6 +103,25 @@ def tap(text):
     time.sleep(0.7)
 
 
+def wait_for_fix():
+    """A GPS fix, so the notes get a locality: "du er her" inside one, "… unna" outside."""
+    find(re.compile(r"du er her|\bunna\b"), timeout=60)
+
+
+def tap_version():
+    """The version in the footer opens Om Feltbok. v1.5 draws it in the navigation bar's strip, where
+    uiautomator gives it no size on some phones, so tap midway between the links above it and the
+    screen's bottom edge then."""
+    x1, _, x2, _ = bounds(find(VERSION))
+    if x2 > x1:
+        return tap(VERSION)
+    # Not the dump's root: it ends where the cut-off starts.
+    w, h = map(int, re.findall(r"\d+", shell("wm size").splitlines()[0]))
+    links = bounds(find("Papirkurv"))[3]
+    shell(f"input tap {w // 2} {(links + h) // 2}")
+    time.sleep(0.7)
+
+
 def type_text(text):
     """ASCII only: `input text` can't type æøå."""
     shell(f"input text {text.replace(' ', '%s')}")
@@ -181,7 +200,7 @@ def seed():
         sys.exit(f"Couldn't clear {APP}'s data")
     shell(f"pm grant {APP} android.permission.ACCESS_FINE_LOCATION")
     launch()
-    find("du er her", timeout=60)  # so the notes get a locality
+    wait_for_fix()
 
     def coobs():
         tap("Medobs.")
@@ -210,7 +229,7 @@ def seed():
     tap("Slett")
     find(LIST)
 
-    tap(VERSION)  # the version in the footer opens Om Feltbok
+    tap_version()
     tap("Innstillinger")
     tap("Andrespråk for artsnavn")
     tap("Svensk")
@@ -219,7 +238,7 @@ def seed():
 
 def snapshot():
     launch()
-    find("du er her", timeout=60)
+    wait_for_fix()
     shot = {}
     # The GPS line and the version change between runs and builds.
     shot["list"] = [r for r in rows() if "GPS" not in r and not VERSION.match(r)]
@@ -239,7 +258,7 @@ def snapshot():
     find("Medobservatører")
     shot["medobservatører"] = rows()
     to_list()
-    tap(VERSION)
+    tap_version()
     tap("Innstillinger")
     shot["innstillinger"] = rows()
     to_list()
@@ -285,8 +304,17 @@ def run(tag):
     print("Building this checkout…")
     adb("install", "-r", build(ROOT))
     after = snapshot()
+
+    # The same words in any order: a release may join two texts into one or move the red-list status.
+    def words(row):
+        return sorted(row.replace(":", " ").split())
+
     lost = {
-        k: [r for r in v if SEEDED.search(r) and r not in after.get(k, [])]
+        k: [
+            r
+            for r in v
+            if SEEDED.search(r) and words(r) not in map(words, after.get(k, []))
+        ]
         for k, v in before.items()
     }
     lost = {k: v for k, v in lost.items() if v}
