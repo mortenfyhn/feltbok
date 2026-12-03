@@ -30,8 +30,8 @@ import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
-import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dataTaskWithRequest
+import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.fileHandleForWritingAtPath
 import platform.Foundation.seekToEndOfFile
