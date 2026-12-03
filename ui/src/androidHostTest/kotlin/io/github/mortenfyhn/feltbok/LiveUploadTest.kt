@@ -18,7 +18,7 @@ import java.net.URL
  *     FELTBOK_LIVE_COOKIE=~/ao-curl.txt ./gradlew :ui:testAndroidHostTest --tests '*LiveUploadTest*' --rerun
  *
  * Leaves one thing behind: the brand-new spot mints a private site "Feltbok live-test", which the API
- * can't delete. Delete it under Mine lokaliteter.
+ * can't delete. Each run adds one. They do no harm; delete them under Mine lokaliteter now and then.
  */
 class LiveUploadTest {
     private val cookieFile = System.getenv("FELTBOK_LIVE_COOKIE")?.takeIf { it.isNotBlank() }

@@ -51,8 +51,8 @@ not a one-off tap-through.
 
 **Export against the live site** *(host tests use a fake server)*
 - Run `LiveUploadTest` with a logged-in cookie (the command is in its KDoc). It uploads a note for
-  every case, reads each back, checks it and deletes it. Then delete the "Feltbok live-test" site
-  it leaves under Mine lokaliteter.
+  every case, reads each back, checks it and deletes it. Each run also leaves an empty "Feltbok
+  live-test" site under Mine lokaliteter. Deleting those is optional.
 - `just seed` a fresh batch and export from the app. Each note three days back, and the one dated
   in the future, is listed with its error line (`scripts/dev/seed_notes.py --why` says which).
   Delete those and export again. All the rest reach **Kontroller funn**, and the **Austrått** row links to Ørland's site (354419), not
