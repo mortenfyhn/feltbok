@@ -100,11 +100,12 @@ private val BlockInput = Modifier.pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
 }
 
-/** What's on top of the root list: a page (null = none) and whether Eksporter covers it. */
-private data class PageKey(val screen: Screen?, val export: Boolean)
+/** What's on top of the root list: a page (null = none), whether Eksporter covers it, and whether
+ *  «Eksporter som tekst» covers that in turn. */
+private data class PageKey(val screen: Screen?, val export: Boolean, val textExport: Boolean = false)
 
 private fun depth(k: PageKey, from: PageKey): Int =
-    depth(k.screen ?: Screen.LIST, from.screen) + if (k.export) 10 else 0
+    depth(k.screen ?: Screen.LIST, from.screen) + (if (k.export) 10 else 0) + (if (k.textExport) 1 else 0)
 
 /**
  * The screens, laid out like a UINavigationController:
@@ -135,8 +136,9 @@ internal fun IosNavigation(vm: MainViewModel, listState: LazyListState) {
         current = vm.screen
     }
 
-    val key = PageKey(if (vm.screen == Screen.LIST) null else vm.screen, vm.showExport)
-    val backKey = if (vm.showExport) PageKey(key.screen, false)
+    val key = PageKey(if (vm.screen == Screen.LIST) null else vm.screen, vm.showExport, vm.showExport && vm.textExport)
+    val backKey = if (key.textExport) PageKey(key.screen, true)
+    else if (vm.showExport) PageKey(key.screen, false)
     else PageKey(backTarget(vm, cameFrom).takeIf { it != Screen.LIST }, false)
     val pages = remember { SeekableTransitionState(key) }
     // Every navigation (button, back, a completed swipe) animates the pages to the current key.
@@ -181,7 +183,7 @@ internal fun IosNavigation(vm: MainViewModel, listState: LazyListState) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     CompositionLocalProvider(LocalBackHandlersActive provides isCurrent) {
                         if (k.screen != null) Page(vm, k.screen)
-                        if (k.export) ExportScreen(vm)
+                        if (k.textExport) TextExportScreen(vm) else if (k.export) ExportScreen(vm)
                     }
                     if (!isCurrent) Box(Modifier.fillMaxSize().then(BlockInput))
                 }
