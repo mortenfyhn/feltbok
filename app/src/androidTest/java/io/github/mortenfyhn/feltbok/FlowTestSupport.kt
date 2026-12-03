@@ -1,6 +1,8 @@
 package io.github.mortenfyhn.feltbok
 
 import android.app.Application
+import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
 import org.junit.rules.ExternalResource
 
@@ -37,3 +39,10 @@ fun MainViewModel.seedNote(s: Species) {
 fun MainViewModel.seedNote(norsk: String) = seedNote(species.first { it.norsk == norsk })
 
 const val SEED_LOCALITY = "Testlokalitet"
+
+/** The osmdroid picker map in the view tree under [v], if it's showing. UI thread only. */
+fun findPickerMap(v: View): PickerMapView? = when (v) {
+    is PickerMapView -> v
+    is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findPickerMap(v.getChildAt(it)) }
+    else -> null
+}

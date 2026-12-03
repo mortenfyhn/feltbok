@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PointF
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import org.osmdroid.views.MapView
 import kotlin.math.hypot
 import kotlin.math.max
@@ -37,6 +38,33 @@ class PickerMapView(ctx: Context) : MapView(ctx) {
 
     init {
         setMultiTouchControls(false)
+    }
+
+    // On a resize osmdroid keeps the map centred in the view, so when the header or footer around
+    // it changes size (opening the new-spot panel hides the footer) the map jumped. Instead, keep
+    // each place at the same point on the screen by scrolling the map as far as the view's centre
+    // moved. Checked after every layout of the window, since moving the view doesn't relayout it.
+    private val lastCentre = IntArray(2)
+    private var placed = false
+    private val pinOnScreen = ViewTreeObserver.OnGlobalLayoutListener {
+        if (width == 0) return@OnGlobalLayoutListener
+        val at = IntArray(2).also { getLocationInWindow(it) }
+        val x = at[0] + width / 2
+        val y = at[1] + height / 2
+        // Only on a real move: osmdroid's scroll asks for a layout, which would call this again.
+        if (placed && (x != lastCentre[0] || y != lastCentre[1])) scrollBy(x - lastCentre[0], y - lastCentre[1])
+        lastCentre[0] = x; lastCentre[1] = y; placed = true
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        placed = false
+        viewTreeObserver.addOnGlobalLayoutListener(pinOnScreen)
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalLayoutListener(pinOnScreen)
+        super.onDetachedFromWindow()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
