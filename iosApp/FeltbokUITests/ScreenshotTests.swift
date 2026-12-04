@@ -24,7 +24,8 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element("fiskemåke").waitForExistence(timeout: 10))
         capture("3")
 
-        // A fresh launch is the simplest way back to the list: notes are saved, nothing else is.
+        // A fresh launch is the simplest way back to the list from the search: only the notes and
+        // an open editor's draft are saved.
         relaunch()
         tap("tjeld")
         XCTAssertTrue(element("Lagre").waitForExistence(timeout: 10))
@@ -34,8 +35,13 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element("Velg lokalitet").waitForExistence(timeout: 30))
         capture("2")
 
+        // Close the editor first, or the relaunch reopens it.
+        tap("‹ Tilbake")
+        tap("✕")
         relaunch()
+        // Not logged in, so the export screen only offers Logg inn; the text export shows the steps.
         tap("Eksporter")
+        tap("Eksporter som tekst")
         XCTAssertTrue(element("Kopier observasjoner").waitForExistence(timeout: 10))
         capture("5")
     }

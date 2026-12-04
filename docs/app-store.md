@@ -9,11 +9,11 @@ Norwegian only, like the app (`iosApp/project.yml` declares it so).
 
 | Field | Limit | Value |
 |---|---|---|
-| Name | 30 | Feltbok for fugleobservasjoner (plain "Feltbok" is taken) |
+| Name | 30 | Feltbok for Artsobservasjoner (plain "Feltbok" is taken; switch once it frees up) |
 | Subtitle | 30 | Noter fugler kjapt i felt |
 | Promotional text | 170 | `fastlane/metadata/android/nb-NO/short_description.txt` |
 | Description | 4000 | `fastlane/metadata/android/nb-NO/full_description.txt` |
-| Keywords | 100 | `fugl,fugler,fuglekikking,artsobservasjoner,artsobs,ornitologi,rødliste,artsdatabanken,notatbok` |
+| Keywords | 100 | `fugl,fugler,fuglekikking,fugleobservasjoner,artsobs,ornitologi,rødliste,artsdatabanken,notatbok` |
 | Support URL | | https://github.com/mortenfyhn/feltbok |
 | Privacy policy URL | | https://github.com/mortenfyhn/feltbok/blob/master/PRIVACY.md |
 | Copyright | | 2026 Morten F. Amundsen |
@@ -39,9 +39,14 @@ results show the screenshots without it.
 
 ## Notes for the reviewer
 
-> Feltbok is a field notebook for birders in Norway. No account is needed: tap + to add an
-> observation (species, locality, count), and "Eksporter" copies the observations as text to paste
-> into Artsobservasjoner.no, the Norwegian species-observation database, which the export screen
-> opens. "Hent mine lokaliteter" shows Artsobservasjoner's own login page so users can fetch their
-> private localities; the app never sees the password, and the rest of the app works without it.
-> Location is only used to suggest the nearest locality. The app is in Norwegian only.
+Leave "Sign-in required" off: the whole app can be tried without an account, through the text
+export.
+
+> Feltbok is a field notebook for birders in Norway. No account is needed to use it: tap + to add
+> an observation (species, locality, count). "Eksporter" sends the observations to
+> Artsobservasjoner.no, the Norwegian species-observation database, which needs the user's own
+> account there: "Logg inn" shows Artsobservasjoner's own login page, and the app never sees the
+> password. Without an account, "Eksporter som tekst" on the same screen copies the observations as
+> text to paste into the site's import page. "Hent mine lokaliteter" uses the same login to fetch
+> the user's private localities. Location is only used to suggest the nearest locality. The app is
+> in Norwegian only.

@@ -16,7 +16,6 @@ location are fixed; the location is in Trondheim, where the showcase localities 
 import json
 import os
 import subprocess
-import time
 from datetime import datetime
 from pathlib import Path
 
@@ -61,14 +60,15 @@ def xcodebuild(action, sim, env=None):
     )  # fmt: skip
 
 
-def seed(sim):
+def seed(sim, now):
     simctl("uninstall", sim, BUNDLE)
     app = DERIVED / "Build/Products/Debug-iphonesimulator/Feltbok.app"
     simctl("install", sim, str(app))
     simctl("privacy", sim, "grant", "location", BUNDLE)
     docs = Path(simctl("get_app_container", sim, BUNDLE, "data").strip()) / "Documents"
     docs.mkdir(exist_ok=True)
-    notes = build(int(time.time() * 1000), SHOWCASE)
+    # Counted back from the status bar's noon, so the times fit the clock whenever this runs.
+    notes = build(int(now.timestamp() * 1000), SHOWCASE)
     (docs / "notes.json").write_text(json.dumps(notes, ensure_ascii=False))
 
 
@@ -79,10 +79,10 @@ def capture(name, out):
     simctl("bootstatus", sim, "-b")
     # The footer shows just the release tag, like the Android set (ui/build.gradle.kts).
     xcodebuild("build-for-testing", sim, {"ORG_GRADLE_PROJECT_screenshots": "1"})
-    seed(sim)
+    noon = datetime.now().replace(hour=12, minute=0, second=0).astimezone()
+    seed(sim, noon)
     simctl("location", sim, "set", GAMLE_BYBRO)
     out.mkdir(parents=True, exist_ok=True)
-    noon = datetime.now().replace(hour=12, minute=0, second=0).astimezone()
     try:
         simctl(
             "status_bar", sim, "override", "--time", noon.isoformat(), "--dataNetwork", "wifi",
