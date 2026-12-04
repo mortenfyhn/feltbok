@@ -85,7 +85,8 @@ and `large/`, App Store Connect's two iPhone display sizes. Upload them there by
 answer in App Store Connect, is in [app-store.md](app-store.md).
 
 Xcode 26 because App Store builds need the iOS 26 SDK, and it's the last Xcode that still targets
-iOS 15 (the iPhone 7). Revisit when Apple starts requiring the next SDK.
+iOS 15 (the iPhone 7). From April 2027 App Store Connect requires the iOS 27 SDK (Xcode 27), so
+the next iOS release after that drops iOS 15 and the iPhone 7.
 
 ## Releases are cut from master's tip
 
