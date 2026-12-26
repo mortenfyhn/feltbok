@@ -4,6 +4,8 @@
 
 ## Neste utgivelse
 
+- Svensk versjon: Egne lokaliteter henta fra Artportalen gir ikke feil ved import.
+
 ## v1.4.1 (11. november 2026)
 
 - Lokaliteter som deler navn blir ikke forveksla ved import.

@@ -106,6 +106,9 @@ object Country {
 
     val adjustHint = "Du kan justere lokaliteten seinere på artsobservasjoner.no"
 
+    // The paste import links the user's own private sites by bare id too (docs/artsobs-import.md).
+    val ownSiteIdsLink = true
+
     // ---- private-locality sync: a WebView logs in, then a same-origin fetch pulls the user's own
     // sites (the session cookie rides along). syncEnabled gates the footer entry point. ----
     val syncEnabled = true

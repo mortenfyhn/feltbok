@@ -91,6 +91,10 @@ object Country {
     val importUrl = "https://www.artportalen.se/ImportSighting"
     val adjustHint = "Du kan justere lokaliteten seinere på artportalen.se"
 
+    // Artportalen's paste import links public sites by bare id, but shows the user's own fetched
+    // sites' ids as an unknown site. Those export their name instead, as before v1.4.1.
+    val ownSiteIdsLink = false
+
     // ---- private-locality sync: same WebView pattern as Norway, but against artportalen.se's
     // GetEditableSitesGeoJson (the user's own editable sites), with the same .ASPXAUTH cookie the
     // locality harvest uses. userId comes from local.properties (BuildConfig), not committed. ----

@@ -957,10 +957,11 @@ fun saveLangPrefs(ctx: Context, prefs: LangPrefs) {
 
 // ---- export (paste format; columns/headers per Country) ----
 
-fun exportTsv(notes: List<Note>): String {
+fun exportTsv(notes: List<Note>, ownSiteIds: Set<String> = emptySet()): String {
     // Lokalitetsnavn carries the site id when the note has one: the import links a bare id to
     // exactly that site, public or the user's own, while a name can match several sites
-    // (docs/artsobs-import.md). Older notes without an id fall back to the bare registered name.
+    // (docs/artsobs-import.md). Older notes without an id fall back to the bare registered name, and
+    // so do the user's own sites ([ownSiteIds]) where the import doesn't link them by id.
     // As many trailing "Medobservatør" columns as the busiest row needs; 0 when nobody logged a
     // co-observer, so the format is byte-for-byte unchanged when the feature is unused (#128).
     val maxCoObs = notes.maxOfOrNull { it.coObservers.size } ?: 0
@@ -973,7 +974,8 @@ fun exportTsv(notes: List<Note>): String {
         // accepts a date-only observation, like a blank Antall means "unknown").
         val t = if (n.timeUnknown) "" else exportTime(n.time)
         val tEnd = if (n.timeUnknown) "" else exportTime(end)
-        val loc = if (n.newLoc || n.locId.isBlank()) n.locName.ifBlank { n.locFull } else n.locId
+        val byName = n.newLoc || n.locId.isBlank() || (!Country.ownSiteIdsLink && n.locId in ownSiteIds)
+        val loc = if (byName) n.locName.ifBlank { n.locFull } else n.locId
         // A brand-new spot is exported WITH coordinates (+ its radius as Nøyaktighet), which
         // mints a new custom locality on import; registry localities carry no coordinates, which
         // would also mint a duplicate.

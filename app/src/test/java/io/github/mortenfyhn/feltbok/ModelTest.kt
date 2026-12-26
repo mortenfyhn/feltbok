@@ -73,6 +73,13 @@ class ModelTest {
     }
 
     @Test
+    fun ownSiteExportsItsNameWhereTheImportDoesNotLinkItsId() {
+        val own = noteAt(noonMs).copy(locName = "Min dam", locId = "3283110")
+        val loc = exportTsv(listOf(own), ownSiteIds = setOf("3283110")).split("\n")[1].split("\t")[5]
+        assertEquals(if (Country.ownSiteIdsLink) "3283110" else "Min dam", loc)
+    }
+
+    @Test
     fun hideUntilExportsAsADateAndIsBlankWhenNotHidden() {
         // #181: the hide date rides the same dd.MM.yyyy format as Fra/Til dato, under the v2.20
         // template's own header (paste-import matches by name).

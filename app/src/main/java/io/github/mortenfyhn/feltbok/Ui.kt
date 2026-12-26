@@ -1791,7 +1791,7 @@ fun ExportScreen(vm: MainViewModel) {
     val isSelection = vm.exportIsSelection()
     // remember'd: with a big batch the TSV runs to hundreds of KB, so don't rebuild it (or rescan
     // the kommuner) on every recomposition.
-    val text = remember(exported) { exportTsv(exported) }
+    val text = remember(exported) { exportTsv(exported, vm.localities.filter { it.mine }.mapTo(HashSet()) { it.id }) }
     // The preview field shows only the first rows: laying out the FULL string in a text field is
     // what made this screen slow to open on a big batch. The copy button copies everything.
     val preview = remember(text) { text.lineSequence().take(20).joinToString("\n") }
