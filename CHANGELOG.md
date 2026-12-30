@@ -4,6 +4,8 @@
 
 ## Neste utgivelse
 
+## v1.4.2 (30. desember 2026)
+
 - Svensk versjon: Egne lokaliteter henta fra Artportalen gir ikke feil ved import.
 
 ## v1.4.1 (11. november 2026)
